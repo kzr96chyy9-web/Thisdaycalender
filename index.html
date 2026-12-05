@@ -337,6 +337,33 @@ button.row:hover { background: var(--fill); }
 .sty .stn { text-align: right; }
 .sty .bar { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
 .sty .bar i { display: block; height: 100%; border-radius: 4px; background: var(--link); }
+.trsheet { max-width: 1000px; height: 94%; }
+.trtabs { text-align: center; margin: 4px 0 10px; }
+.tryears { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.tryears button { border: 0; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 0 12px; min-height: 30px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tryears button[aria-pressed="true"] { background: var(--link); color: #fff; }
+.tryd { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.trmap { position: relative; border-radius: 14px; overflow: hidden; background: var(--fill); touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
+.trmap svg { display: block; width: 100%; height: auto; }
+.trocean { fill: var(--fill); }
+.trland { fill: var(--surface); stroke: var(--line); stroke-width: .7; }
+.trgrat { fill: none; stroke: var(--line); stroke-width: .5; opacity: .8; }
+.trarc { fill: none; stroke-linecap: round; opacity: .85; }
+.trpt { fill: var(--surface); stroke: var(--fg); cursor: pointer; }
+.trlbl { fill: var(--fg); stroke: var(--surface); paint-order: stroke; font-weight: 600; pointer-events: none; }
+.trctl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.trctl button { min-width: 38px; height: 38px; border: 0; border-radius: 10px; background: var(--surface); color: var(--link); font-size: 16px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); cursor: pointer; padding: 0 8px; }
+.trctl button[aria-pressed="true"] { background: var(--link); color: #fff; }
+@media (max-width: 560px) {
+  .trctl { flex-direction: row; right: 6px; bottom: 6px; gap: 4px; }
+  .trctl button { min-width: 0; height: 30px; font-size: 12px; padding: 0 9px; border-radius: 8px; }
+}
+.trrank { display: grid; grid-template-columns: minmax(96px, 38%) 1fr 36px; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; }
+.trn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trb { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; }
+.trb i { display: block; height: 100%; border-radius: 4px; background: var(--link); }
+.trc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sty.trmi { grid-template-columns: 52px 1fr 36px 76px; }
 .topr { display: flex; align-items: center; gap: 8px; }
 .pill.sm { height: 32px; padding: 0 12px; font-size: 13px; position: relative; }
 .pill.attn::after { content: ""; position: absolute; top: 3px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -508,12 +535,41 @@ button.row:hover { background: var(--fill); }
       <div class="strow"><span>初めての搭乗</span><span id="stFirst">-</span></div>
       <div class="strow"><span>直近の搭乗</span><span id="stLast">-</span></div>
     </div>
+    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button></div>
     <div class="dayhelp">年ごとの搭乗実績</div>
     <div class="list" id="stYears"></div>
     <p id="stCover" class="msg"></p>
     <p class="msg">登録された搭乗便を1便＝1回として数えています。今日以降の予定とサンプルの予定は含みません。便の登録がなく、日ごとのメモに便名だけを書いた日は、便名の数を回数に数えます(区間マイル・時間には含まれません)。</p>
     <p class="msg">区間マイルは、IATA(国際航空運送協会)のTPM(Ticketed Point Mileage)と同じ考え方で算出しています。出発地と到着地の都市間の大圏距離を、1区間ごとに整数のマイル(法定マイル)で数え、往復でも同じ値になります。東京(羽田・成田)や大阪(伊丹・関西・神戸)のように複数の空港がある都市は、どの空港でも同じ区間マイルになります。kmはマイルから換算した値です。</p>
     <p class="msg">IATAの公式TPM表は提供元のデータベースで、このカレンダーには入っていません。そのため、公式の値とは数マイル以上ずれることがあります。航空会社が付与する搭乗マイル(区間基本マイレージ)や実際の飛行距離とも一致しません。飛行時間は、登録した出発・到着時刻(現地時間)から、時差と夏時間を考慮して計算した概算です。</p>
+  </div>
+</div>
+
+<div id="trScrim" class="scrim" hidden>
+  <div class="sheet trsheet" role="dialog" aria-modal="true" aria-labelledby="trTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="trTitle">旅の記録</h2>
+      <button type="button" id="trClose" class="textbtn strong r">完了</button>
+    </div>
+    <div class="trtabs"><span class="seg" id="trTabs" role="group" aria-label="表示の切り替え">
+      <button type="button" data-tab="map" aria-pressed="true">地図</button>
+      <button type="button" data-tab="stats" aria-pressed="false">分析</button>
+    </span></div>
+    <div id="trMapWrap">
+      <div class="tryears" id="trYearBar" role="group" aria-label="年で絞り込み"></div>
+      <div class="trmap">
+        <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
+        <div class="trctl">
+          <button type="button" id="trZoomIn" aria-label="拡大">＋</button>
+          <button type="button" id="trZoomOut" aria-label="縮小">－</button>
+          <button type="button" id="trZoomFit" aria-label="ルート全体を表示">全体</button>
+          <button type="button" id="trLabelBtn" aria-pressed="false" aria-label="空港コードを常に表示">コード</button>
+        </div>
+      </div>
+      <p id="trInfo" class="msg"></p>
+    </div>
+    <div id="trStats" hidden></div>
   </div>
 </div>
 
@@ -2222,7 +2278,7 @@ function normAp(s) {
 var AP = {}, AP_ALIAS = [];
 AIRPORT_SRC.forEach(function (line) {
   var f = line.split(',');
-  var a = { code: f[0], lat: Number(f[1]), lon: Number(f[2]), tz: Number(f[3]), dst: f[4] || '' };
+  var a = { code: f[0], lat: Number(f[1]), lon: Number(f[2]), tz: Number(f[3]), dst: f[4] || '', name: (f[5] || '').split('|')[0] || f[0] };
   AP[a.code] = a;
   (f[5] || '').split('|').forEach(function (n) { n = normAp(n); if (n) AP_ALIAS.push([n, a.code]); });
 });
@@ -2423,6 +2479,474 @@ $('stBtn').addEventListener('click', openSt);
 $('stClose').addEventListener('click', closeSt);
 $('stScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('stScrim')) closeSt(); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('stScrim').hidden) closeSt(); });
+
+/* ---------- 旅の記録(地図と分析) ---------- */
+/* 空港→国・地域。ここに書いていない空港は日本として扱う(下の検証で確認済み) */
+var COUNTRY_SRC = {
+  KR: '韓国|ICN GMP PUS CJU', TW: '台湾|TPE TSA KHH', CN: '中国|PEK PKX PVG SHA CAN SZX CTU XIY',
+  HK: '香港|HKG', MO: 'マカオ|MFM', PH: 'フィリピン|MNL CEB', SG: 'シンガポール|SIN', TH: 'タイ|BKK DMK HKT CNX',
+  VN: 'ベトナム|SGN HAN DAD', MY: 'マレーシア|KUL', ID: 'インドネシア|CGK DPS', IN: 'インド|DEL BOM BLR',
+  MV: 'モルディブ|MLE', LK: 'スリランカ|CMB', BD: 'バングラデシュ|DAC', NP: 'ネパール|KTM', MN: 'モンゴル|ULN',
+  AE: 'アラブ首長国連邦|DXB AUH', QA: 'カタール|DOH', TR: 'トルコ|IST', GB: 'イギリス|LHR LGW', IE: 'アイルランド|DUB',
+  PT: 'ポルトガル|LIS', FR: 'フランス|CDG ORY', DE: 'ドイツ|FRA MUC BER', NL: 'オランダ|AMS', BE: 'ベルギー|BRU',
+  CH: 'スイス|ZRH GVA', AT: 'オーストリア|VIE', IT: 'イタリア|FCO MXP VCE', ES: 'スペイン|MAD BCN', DK: 'デンマーク|CPH',
+  SE: 'スウェーデン|ARN', NO: 'ノルウェー|OSL', CZ: 'チェコ|PRG', PL: 'ポーランド|WAW', FI: 'フィンランド|HEL',
+  GR: 'ギリシャ|ATH', RU: 'ロシア|SVO',
+  US: 'アメリカ|JFK EWR LGA BOS IAD ATL MIA ORD DFW IAH DEN SLC PHX LAX SFO SJC SEA LAS PDX SAN ANC HNL OGG KOA',
+  CA: 'カナダ|YYZ YUL YVR', MX: 'メキシコ|MEX', GU: 'グアム|GUM', MP: '北マリアナ諸島|SPN',
+  AU: 'オーストラリア|SYD MEL BNE CNS PER', NZ: 'ニュージーランド|AKL', ZA: '南アフリカ|JNB', EG: 'エジプト|CAI',
+  BR: 'ブラジル|GRU', AR: 'アルゼンチン|EZE', PE: 'ペルー|LIM'
+};
+var COUNTRY_OF = {}, COUNTRY_NAME = { JP: '日本' };
+Object.keys(COUNTRY_SRC).forEach(function (iso) {
+  var p = COUNTRY_SRC[iso].split('|');
+  COUNTRY_NAME[iso] = p[0];
+  p[1].split(' ').forEach(function (c) { COUNTRY_OF[c] = iso; });
+});
+Object.keys(AP).forEach(function (c) { if (!COUNTRY_OF[c]) COUNTRY_OF[c] = 'JP'; });
+function flagOf(iso) { return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65); }
+
+/* 航空会社(便名の先頭2文字) */
+var AIRLINES = {
+  JL: '日本航空', NH: '全日空', GK: 'ジェットスター・ジャパン', MM: 'ピーチ', BC: 'スカイマーク', HD: 'AIRDO', '7G': 'スターフライヤー',
+  NU: '日本トランスオーシャン航空', OC: '日本エアコミューター', JW: 'バニラエア', IJ: 'スプリング・ジャパン', '6J': 'ソラシドエア',
+  KE: '大韓航空', OZ: 'アシアナ航空', '7C': 'チェジュ航空', CX: 'キャセイパシフィック', CI: 'チャイナエアライン', BR: 'エバー航空',
+  CA: '中国国際航空', MU: '中国東方航空', CZ: '中国南方航空', SQ: 'シンガポール航空', TG: 'タイ国際航空', MH: 'マレーシア航空',
+  VN: 'ベトナム航空', PR: 'フィリピン航空', GA: 'ガルーダ・インドネシア', AI: 'エア・インディア', UL: 'スリランカ航空',
+  EK: 'エミレーツ航空', EY: 'エティハド航空', QR: 'カタール航空', TK: 'ターキッシュ エアラインズ', AY: 'フィンエアー',
+  BA: 'ブリティッシュ・エアウェイズ', VS: 'ヴァージン アトランティック', LH: 'ルフトハンザ', AF: 'エールフランス', KL: 'KLMオランダ航空',
+  LX: 'スイス インターナショナル エアラインズ', OS: 'オーストリア航空', SK: 'スカンジナビア航空', IB: 'イベリア航空', AZ: 'ITAエアウェイズ',
+  SU: 'アエロフロート', AA: 'アメリカン航空', UA: 'ユナイテッド航空', DL: 'デルタ航空', AS: 'アラスカ航空', HA: 'ハワイアン航空',
+  WN: 'サウスウエスト航空', B6: 'ジェットブルー', AC: 'エア・カナダ', QF: 'カンタス航空', NZ: 'ニュージーランド航空', JQ: 'ジェットスター',
+  AK: 'エアアジア', D7: 'エアアジアX', TR: 'スクート', VJ: 'ベトジェット', '3K': 'ジェットスター・アジア', ET: 'エチオピア航空', SA: '南アフリカ航空'
+};
+function airlineOf(no) {
+  var m = /^([A-Z0-9]{2})/.exec(String(no || '').toUpperCase().replace(/\s+/g, ''));
+  return m ? m[1] : '';
+}
+function airlineName(c) { return AIRLINES[c] ? AIRLINES[c] + ' (' + c + ')' : c; }
+
+/* 搭乗実績を1便ずつの一覧にする(今日以降・サンプルは含まない) */
+function collectLegs() {
+  var legs = [];
+  state.events.forEach(function (e) {
+    if (!e || e.example) return;
+    var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
+    for (var i = 0; i <= n; i++) {
+      var d = i === 0 ? e.date : addDays(e.date, i);
+      if (!boardingOn(e, d)) continue;
+      var fls = flightsOf(e, d);
+      if (fls.length) {
+        fls.forEach(function (f) {
+          var a = resolveAirport(f.from), b = resolveAirport(f.to);
+          legs.push({ date: d, y: d.slice(0, 4), no: f.no, air: airlineOf(f.no), a: a, b: b, hasRoute: !!(a && b),
+                      mi: a && b ? tpmMiles(a, b) : null, min: durationMin(f.dep, f.arr, a, b, d) });
+        });
+      } else {
+        var t = dayNoteOf(e, d);
+        if (isFlightMemo(t)) {
+          t.split(/[\s,、・\/]+/).filter(Boolean).forEach(function (k) {
+            legs.push({ date: d, y: d.slice(0, 4), no: k, air: airlineOf(k), a: null, b: null, hasRoute: false, mi: null, min: null });
+          });
+        }
+      }
+    }
+  });
+  legs.sort(function (p, q) { return p.date < q.date ? -1 : p.date > q.date ? 1 : 0; });
+  return legs;
+}
+function calcTravel(legs) {
+  var R = { n: legs.length, routed: 0, mi: 0, days: {}, byAirline: {}, byAirport: {}, byRoute: {}, byYear: {}, byCountry: {}, longest: null, longestTime: null };
+  legs.forEach(function (l) {
+    R.days[l.date] = 1;
+    var Y = R.byYear[l.y] || (R.byYear[l.y] = { n: 0, mi: 0, min: 0, dates: {} });
+    Y.n++; Y.dates[l.date] = 1;
+    if (l.air) R.byAirline[l.air] = (R.byAirline[l.air] || 0) + 1;
+    if (l.hasRoute) {
+      R.routed++; R.mi += l.mi; Y.mi += l.mi;
+      [l.a, l.b].forEach(function (p) {
+        R.byAirport[p.code] = (R.byAirport[p.code] || 0) + 1;
+        var c = COUNTRY_OF[p.code];
+        if (c) R.byCountry[c] = (R.byCountry[c] || 0) + 1;
+      });
+      var k = [l.a.code, l.b.code].sort().join('-');
+      var rt = R.byRoute[k] || (R.byRoute[k] = { a: l.a, b: l.b, n: 0, mi: l.mi });
+      rt.n++;
+      if (!R.longest || l.mi > R.longest.mi) R.longest = l;
+    }
+    if (l.min !== null) {
+      Y.min += l.min;
+      if (!R.longestTime || l.min > R.longestTime.min) R.longestTime = l;
+    }
+  });
+  return R;
+}
+function sortedEntries(obj) {
+  return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); });
+}
+function apLabel(a) { return a.name + ' ' + a.code; }
+
+/* ---- 世界地図(Natural Earth 図法) ---- */
+var WORLD_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json';
+var WORLD_KEY = 'konohi-calendar-worldmap-v1';
+var world = { rings: null, tried: false };
+function topoRings(topo) {
+  var tf = topo.transform, sx = tf ? tf.scale[0] : 1, sy = tf ? tf.scale[1] : 1, tx = tf ? tf.translate[0] : 0, ty = tf ? tf.translate[1] : 0;
+  var arcs = (topo.arcs || []).map(function (arc) {
+    var x = 0, y = 0;
+    return arc.map(function (p) {
+      if (tf) { x += p[0]; y += p[1]; return [x * sx + tx, y * sy + ty]; }
+      return [p[0], p[1]];
+    });
+  });
+  function arcPts(i) { return i >= 0 ? arcs[i] : arcs[~i].slice().reverse(); }
+  function ring(idx) {
+    var pts = [];
+    idx.forEach(function (i) { var a = arcPts(i); pts = pts.concat(pts.length ? a.slice(1) : a); });
+    return pts;
+  }
+  var rings = [];
+  function geom(g) {
+    if (!g) return;
+    if (g.type === 'GeometryCollection') (g.geometries || []).forEach(geom);
+    else if (g.type === 'Polygon') g.arcs.forEach(function (r) { rings.push(ring(r)); });
+    else if (g.type === 'MultiPolygon') g.arcs.forEach(function (poly) { poly.forEach(function (r) { rings.push(ring(r)); }); });
+  }
+  Object.keys(topo.objects || {}).forEach(function (k) { geom(topo.objects[k]); });
+  return rings;
+}
+function loadWorld(done) {
+  if (world.rings) { done(true); return; }
+  try {
+    var c = localStorage.getItem(WORLD_KEY);
+    if (c) { var r = topoRings(JSON.parse(c)); if (r.length) { world.rings = r; done(true); return; } }
+  } catch (e) {}
+  if (world.tried) { done(false); return; }
+  world.tried = true;
+  fetch(WORLD_URL).then(function (res) { if (!res.ok) throw new Error('http'); return res.text(); }).then(function (t) {
+    var r = topoRings(JSON.parse(t));
+    if (!r.length) throw new Error('empty');
+    world.rings = r;
+    try { localStorage.setItem(WORLD_KEY, t); } catch (e) {}
+    done(true);
+  }).catch(function () { world.tried = false; done(false); });
+}
+function projNE(lon, lat) {
+  var l = lon * Math.PI / 180, p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
+  return [l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4))),
+          p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))];
+}
+var MAPW = 1000, MAPS = (MAPW / 2) / projNE(180, 0)[0], MAPH = Math.round(2 * projNE(0, 90)[1] * MAPS);
+function mapXY(lon, lat) { var q = projNE(lon, lat); return [MAPW / 2 + q[0] * MAPS, MAPH / 2 - q[1] * MAPS]; }
+function fx(n) { return Math.round(n * 10) / 10; }
+function gcPoints(a, b) {
+  var r = Math.PI / 180, la1 = a.lat * r, lo1 = a.lon * r, la2 = b.lat * r, lo2 = b.lon * r;
+  var v1 = [Math.cos(la1) * Math.cos(lo1), Math.cos(la1) * Math.sin(lo1), Math.sin(la1)];
+  var v2 = [Math.cos(la2) * Math.cos(lo2), Math.cos(la2) * Math.sin(lo2), Math.sin(la2)];
+  var dot = Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2])), om = Math.acos(dot);
+  if (om < 1e-6 || Math.abs(Math.PI - om) < 1e-6) return [[a.lon, a.lat], [b.lon, b.lat]];
+  var n = Math.max(8, Math.min(96, Math.round(om / r / 3))), out = [];
+  for (var i = 0; i <= n; i++) {
+    var t = i / n, A = Math.sin((1 - t) * om) / Math.sin(om), B = Math.sin(t * om) / Math.sin(om);
+    var v = [A * v1[0] + B * v2[0], A * v1[1] + B * v2[1], A * v1[2] + B * v2[2]];
+    out.push([Math.atan2(v[1], v[0]) / r, Math.asin(Math.max(-1, Math.min(1, v[2]))) / r]);
+  }
+  return out;
+}
+function linePath(pts) {
+  var d = '', prev = null;
+  pts.forEach(function (p) {
+    var q = mapXY(p[0], p[1]);
+    d += (prev === null || Math.abs(p[0] - prev) > 180 ? 'M' : 'L') + fx(q[0]) + ',' + fx(q[1]);
+    prev = p[0];
+  });
+  return d;
+}
+var SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(name, attrs) {
+  var e = document.createElementNS(SVGNS, name);
+  Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+  return e;
+}
+var YEAR_COLORS = ['#0A84FF', '#FF9F0A', '#30D158', '#BF5AF2', '#FF375F', '#5AC8FA', '#AC8E68', '#FFD60A'];
+var tr = { tab: 'map', year: '', legs: [], R: null, vb: { x: 0, y: 0, w: MAPW, h: MAPH }, labels: false, baseBuilt: false, ptrs: {}, pinch: 0 };
+
+function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
+function yearColor(y) { return YEAR_COLORS[Math.max(0, trYears().indexOf(y)) % YEAR_COLORS.length]; }
+
+function buildBase() {
+  var svg = $('trSvg');
+  svg.textContent = '';
+  var left = [], right = [], i;
+  for (i = -90; i <= 90; i += 5) { left.push([-180, i]); right.unshift([180, i]); }
+  var ocean = left.concat(right);
+  svg.append(svgEl('path', { 'class': 'trocean', d: linePath(ocean) + 'Z' }));
+  var g = '';
+  for (var lo = -150; lo <= 150; lo += 30) { var m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m); }
+  for (var la = -60; la <= 60; la += 30) { var m2 = []; for (i = -180; i <= 180; i += 5) m2.push([i, la]); g += linePath(m2); }
+  svg.append(svgEl('path', { 'class': 'trgrat', d: g, 'vector-effect': 'non-scaling-stroke' }));
+  var land = svgEl('g', { id: 'trLand' });
+  svg.append(land, svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
+  tr.baseBuilt = true;
+}
+function drawLand() {
+  var land = $('trLand');
+  if (!land || !world.rings) return;
+  var d = '';
+  world.rings.forEach(function (ring) {
+    ring.forEach(function (p, i) { var q = mapXY(p[0], p[1]); d += (i ? 'L' : 'M') + fx(q[0]) + ',' + fx(q[1]); });
+    d += 'Z';
+  });
+  land.textContent = '';
+  land.append(svgEl('path', { 'class': 'trland', d: d, 'vector-effect': 'non-scaling-stroke' }));
+}
+function applyView() {
+  var v = tr.vb;
+  v.w = Math.max(70, Math.min(MAPW, v.w));
+  v.h = v.w * MAPH / MAPW;
+  v.x = Math.max(0, Math.min(MAPW - v.w, v.x));
+  v.y = Math.max(0, Math.min(MAPH - v.h, v.y));
+  $('trSvg').setAttribute('viewBox', fx(v.x) + ' ' + fx(v.y) + ' ' + fx(v.w) + ' ' + fx(v.h));
+  drawPoints();
+}
+function zoomAt(f, vx, vy) {
+  var v = tr.vb, nw = Math.max(70, Math.min(MAPW, v.w * f)), r = nw / v.w;
+  v.x = vx - (vx - v.x) * r; v.y = vy - (vy - v.y) * r; v.w = nw;
+  applyView();
+}
+function clientToView(cx, cy) {
+  var rc = $('trSvg').getBoundingClientRect(), v = tr.vb;
+  return [v.x + (cx - rc.left) / Math.max(rc.width, 1) * v.w, v.y + (cy - rc.top) / Math.max(rc.height, 1) * v.h];
+}
+function fitView() {
+  var pts = [];
+  visibleLegs().forEach(function (l) { if (l.hasRoute) { pts.push(mapXY(l.a.lon, l.a.lat)); pts.push(mapXY(l.b.lon, l.b.lat)); } });
+  var v = tr.vb;
+  if (!pts.length) { v.x = 0; v.y = 0; v.w = MAPW; applyView(); return; }
+  var x0 = Math.min.apply(null, pts.map(function (p) { return p[0]; })), x1 = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
+  var y0 = Math.min.apply(null, pts.map(function (p) { return p[1]; })), y1 = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+  var w = Math.max((x1 - x0) * 1.25, (y1 - y0) * 1.25 * MAPW / MAPH, 160);
+  if (w > MAPW * 0.8) w = MAPW;
+  v.w = w; v.h = w * MAPH / MAPW;
+  v.x = (x0 + x1) / 2 - v.w / 2; v.y = (y0 + y1) / 2 - v.h / 2;
+  applyView();
+}
+function visibleLegs() { return tr.year ? tr.legs.filter(function (l) { return l.y === tr.year; }) : tr.legs; }
+
+function drawArcs() {
+  var g = $('trArcs');
+  if (!g) return;
+  g.textContent = '';
+  var groups = {};
+  visibleLegs().forEach(function (l) {
+    if (!l.hasRoute) return;
+    var k = l.y + '|' + [l.a.code, l.b.code].sort().join('-');
+    (groups[k] || (groups[k] = { y: l.y, a: l.a, b: l.b, n: 0 })).n++;
+  });
+  Object.keys(groups).sort().forEach(function (k) {
+    var o = groups[k];
+    g.append(svgEl('path', { 'class': 'trarc', d: linePath(gcPoints(o.a, o.b)), stroke: yearColor(o.y),
+      'stroke-width': Math.min(4.5, 1.5 + 0.8 * Math.log(o.n) / Math.log(2)), 'vector-effect': 'non-scaling-stroke' }));
+  });
+}
+function drawPoints() {
+  var g = $('trPts');
+  if (!g) return;
+  g.textContent = '';
+  var rc = $('trSvg').getBoundingClientRect(), k = tr.vb.w / Math.max(rc.width || 600, 1);
+  var cnt = {}, ap = {};
+  visibleLegs().forEach(function (l) {
+    if (!l.hasRoute) return;
+    [l.a, l.b].forEach(function (p) { cnt[p.code] = (cnt[p.code] || 0) + 1; ap[p.code] = p; });
+  });
+  var codes = Object.keys(cnt), showLabels = tr.labels || codes.length <= 10 || tr.vb.w < 420;
+  codes.sort(function (a, b) { return cnt[a] - cnt[b]; }).forEach(function (c) {
+    var p = ap[c], q = mapXY(p.lon, p.lat), r = (3.2 + Math.min(4, Math.sqrt(cnt[c]) * 0.9)) * k;
+    var circle = svgEl('circle', { 'class': 'trpt', cx: fx(q[0]), cy: fx(q[1]), r: r.toFixed(2), 'data-code': c, 'stroke-width': (1.2 * k).toFixed(2) });
+    g.append(circle);
+    if (showLabels) {
+      var t = svgEl('text', { 'class': 'trlbl', x: fx(q[0] + r + 2 * k), y: fx(q[1] + 3.6 * k), 'font-size': (11 * k).toFixed(2), 'stroke-width': (3 * k).toFixed(2) });
+      t.textContent = c;
+      g.append(t);
+    }
+  });
+  tr.cnt = cnt; tr.ap = ap;
+}
+function renderYearChips() {
+  var box = $('trYearBar');
+  box.textContent = '';
+  function chip(label, y, color) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('data-y', y); b.setAttribute('aria-pressed', String(tr.year === y));
+    if (color) { var d = document.createElement('i'); d.className = 'tryd'; d.style.background = color; b.append(d); }
+    b.append(document.createTextNode(label));
+    box.append(b);
+  }
+  chip('すべて', '', '');
+  trYears().forEach(function (y) { chip(y + '年', y, yearColor(y)); });
+}
+function renderMap(refit) {
+  if (!tr.baseBuilt) buildBase();
+  drawLand();
+  renderYearChips();
+  drawArcs();
+  if (refit) fitView(); else drawPoints();
+  var vis = visibleLegs(), drawn = vis.filter(function (l) { return l.hasRoute; }).length;
+  var parts = [];
+  if (!tr.legs.length) parts.push('搭乗実績がまだありません。予定に搭乗便(区間)を登録すると、ここにルートが描かれます。');
+  else {
+    parts.push(drawn + '便のルートを表示しています。空港の点をタップすると回数が出ます。');
+    if (drawn < vis.length) parts.push('区間(出発地・到着地)が分からない便が' + (vis.length - drawn) + '便あり、地図には出ていません。');
+  }
+  if (!world.rings) parts.push('世界地図の海岸線を読み込めなかったため、緯度・経度の線だけで表示しています。初回はインターネット接続が必要です(一度読み込めば端末に保存されます)。');
+  $('trInfo').textContent = parts.join(' ');
+}
+
+/* ---- 分析 ---- */
+function renderStatsTab() {
+  var R = tr.R, box = $('trStats');
+  box.textContent = '';
+  function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function title(t) { box.append(mk('div', 'dayhelp', t)); }
+  if (!R.n) { var em = mk('div', 'list'); em.append(mk('div', 'strow', 'まだ搭乗実績がありません。')); box.append(em); return; }
+  function tile(label, parts, sub) {
+    var t = mk('div', 'sttile'); t.append(mk('div', 'lab', label));
+    var v = mk('div', 'v');
+    parts.forEach(function (p) { if (p[1]) { var u = mk('span', 'u', p[0]); v.append(u); } else v.append(document.createTextNode(p[0])); });
+    t.append(v, mk('div', 'sub', sub || ''));
+    return t;
+  }
+  var countries = sortedEntries(R.byCountry), airports = sortedEntries(R.byAirport);
+  var years = Object.keys(R.byYear).sort();
+  var bestYear = years.slice().sort(function (a, b) { return R.byYear[b].n - R.byYear[a].n || (a < b ? 1 : -1); })[0];
+  var tiles = mk('div', 'sttiles');
+  tiles.append(
+    tile('訪れた国・地域', [[String(countries.length)], ['か国・地域', 1]], countries.slice(0, 12).map(function (c) { return flagOf(c[0]); }).join('')),
+    tile('利用した空港', [[String(airports.length)], ['空港', 1]], '発着のべ ' + airports.reduce(function (s, a) { return s + a[1]; }, 0) + '回'),
+    tile('最長の区間', R.longest ? [[fmtInt(R.longest.mi)], ['マイル', 1]] : [['-']], R.longest ? R.longest.a.name + '→' + R.longest.b.name : ''),
+    tile('最長の飛行時間', R.longestTime ? [[String(Math.floor(R.longestTime.min / 60)), 0], ['時間', 1], [String(R.longestTime.min % 60)], ['分', 1]] : [['-']],
+         R.longestTime ? R.longestTime.a.name + '→' + R.longestTime.b.name : '時刻の登録がある便のみ'),
+    tile('1便あたりの平均', R.routed ? [[fmtInt(R.mi / R.routed)], ['マイル', 1]] : [['-']], R.routed ? '区間が分かる' + R.routed + '便の平均' : ''),
+    tile('最も乗った年', [[bestYear], ['年', 1]], R.byYear[bestYear].n + '回・' + Object.keys(R.byYear[bestYear].dates).length + '日')
+  );
+  var l0 = mk('div', 'list'); l0.append(tiles); box.append(l0);
+
+  function rank(heading, rows, nameFn) {
+    title(heading);
+    var list = mk('div', 'list');
+    var max = rows.length ? rows[0][1] : 1;
+    rows.forEach(function (r) {
+      var row = mk('div', 'trrank');
+      var bar = mk('span', 'trb'), fill = document.createElement('i');
+      fill.style.width = Math.max(4, Math.round(r[1] / max * 100)) + '%';
+      bar.append(fill);
+      row.append(mk('span', 'trn', nameFn(r)), bar, mk('span', 'trc', String(r[1])));
+      list.append(row);
+    });
+    if (!rows.length) list.append(mk('div', 'strow', 'データがありません。'));
+    box.append(list);
+  }
+  rank('航空会社別(搭乗回数)', sortedEntries(R.byAirline).slice(0, 8), function (r) { return airlineName(r[0]); });
+  rank('空港別(発着回数)', airports.slice(0, 10), function (r) { return apLabel(tr.apAll[r[0]] || AP[r[0]]); });
+  var routes = Object.keys(R.byRoute).map(function (k) { return [k, R.byRoute[k].n]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }).slice(0, 10);
+  rank('よく乗った区間(往復合計)', routes, function (r) { var o = R.byRoute[r[0]]; return o.a.name + '⇄' + o.b.name + ' ' + fmtInt(o.mi) + 'マイル'; });
+  rank('国・地域別(発着回数)', countries.slice(0, 12), function (r) { return flagOf(r[0]) + ' ' + COUNTRY_NAME[r[0]]; });
+
+  title('年ごとの搭乗');
+  var yl = mk('div', 'list yrs');
+  function yrow(cls, cells) { var r = mk('div', 'sty trmi' + (cls ? ' ' + cls : '')); cells.forEach(function (c) { r.append(c); }); return r; }
+  function ycell(t, c) { return mk('span', c || '', t); }
+  yl.append(yrow('head', [ycell('年'), ycell(''), ycell('回数', 'stn'), ycell('マイル', 'stn')]));
+  var maxN = Math.max.apply(null, years.map(function (y) { return R.byYear[y].n; }));
+  years.slice().reverse().forEach(function (y) {
+    var Y = R.byYear[y], bar = mk('span', 'bar'), fill = document.createElement('i');
+    fill.style.width = Math.max(4, Math.round(Y.n / maxN * 100)) + '%'; bar.append(fill);
+    var sub = Object.keys(Y.dates).length + '日';
+    if (Y.min > 0) sub += ' ・ ' + fmtDur(Y.min);
+    yl.append(yrow('', [ycell(y + '年'), bar, ycell(String(Y.n), 'stn'), ycell(fmtInt(Y.mi), 'stn'), ycell(sub, 'sub')]));
+  });
+  box.append(yl);
+  box.append(mk('p', 'msg', '航空会社は便名の先頭2文字から、国・地域と空港は登録した出発地・到着地から集計しています。区間(空港)が分からない便は、空港・区間・国・距離の集計に含まれません。'));
+}
+
+/* ---- 開閉と操作 ---- */
+function setTab(t) {
+  tr.tab = t;
+  document.querySelectorAll('#trTabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tab') === t)); });
+  $('trMapWrap').hidden = t !== 'map';
+  $('trStats').hidden = t !== 'stats';
+  if (t === 'map') { renderMap(true); } else { renderStatsTab(); }
+}
+function openTr() {
+  tr.legs = collectLegs();
+  tr.R = calcTravel(tr.legs);
+  tr.apAll = {};
+  tr.legs.forEach(function (l) { if (l.a) tr.apAll[l.a.code] = l.a; if (l.b) tr.apAll[l.b.code] = l.b; });
+  if (tr.year && !tr.R.byYear[tr.year]) tr.year = '';
+  $('trScrim').hidden = false;
+  setTab(tr.tab);
+  loadWorld(function (ok) { if (ok && !$('trScrim').hidden) { drawLand(); if (tr.tab === 'map') renderMap(false); } else if (!ok && !$('trScrim').hidden) { renderMap(false); } });
+  setTimeout(function () { $('trClose').focus({ preventScroll: true }); }, 0);
+}
+function closeTr() {
+  $('trScrim').hidden = true;
+  $('trOpen').focus({ preventScroll: true });
+}
+$('trOpen').addEventListener('click', openTr);
+$('trClose').addEventListener('click', closeTr);
+$('trScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('trScrim')) closeTr(); });
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && !$('trScrim').hidden) { closeTr(); ev.stopImmediatePropagation(); }
+}, true);
+document.querySelectorAll('#trTabs button').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); }); });
+$('trYearBar').addEventListener('click', function (ev) {
+  var b = ev.target.closest ? ev.target.closest('button[data-y]') : null;
+  if (!b) return;
+  tr.year = b.getAttribute('data-y');
+  renderMap(true);
+});
+$('trZoomIn').addEventListener('click', function () { var v = tr.vb; zoomAt(1 / 1.6, v.x + v.w / 2, v.y + v.h / 2); });
+$('trZoomOut').addEventListener('click', function () { var v = tr.vb; zoomAt(1.6, v.x + v.w / 2, v.y + v.h / 2); });
+$('trZoomFit').addEventListener('click', function () { fitView(); });
+$('trLabelBtn').addEventListener('click', function () {
+  tr.labels = !tr.labels;
+  this.setAttribute('aria-pressed', String(tr.labels));
+  drawPoints();
+});
+$('trSvg').addEventListener('wheel', function (ev) {
+  ev.preventDefault();
+  var p = clientToView(ev.clientX, ev.clientY);
+  zoomAt(ev.deltaY < 0 ? 1 / 1.2 : 1.2, p[0], p[1]);
+}, { passive: false });
+$('trSvg').addEventListener('pointerdown', function (ev) {
+  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+  tr.pinch = 0;
+});
+$('trSvg').addEventListener('pointermove', function (ev) {
+  var prev = tr.ptrs[ev.pointerId];
+  if (!prev) return;
+  var ids = Object.keys(tr.ptrs), rc = $('trSvg').getBoundingClientRect();
+  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+  if (ids.length === 1) {
+    var k = tr.vb.w / Math.max(rc.width, 1);
+    tr.vb.x -= (ev.clientX - prev.x) * k; tr.vb.y -= (ev.clientY - prev.y) * k;
+    applyView();
+  } else if (ids.length === 2) {
+    var a = tr.ptrs[ids[0]], b = tr.ptrs[ids[1]], dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (tr.pinch) { var p = clientToView((a.x + b.x) / 2, (a.y + b.y) / 2); zoomAt(tr.pinch / dist, p[0], p[1]); }
+    tr.pinch = dist;
+  }
+});
+function endPtr(ev) { delete tr.ptrs[ev.pointerId]; tr.pinch = 0; }
+$('trSvg').addEventListener('pointerup', endPtr);
+$('trSvg').addEventListener('pointercancel', endPtr);
+$('trSvg').addEventListener('pointerleave', endPtr);
+$('trSvg').addEventListener('click', function (ev) {
+  var c = ev.target.getAttribute && ev.target.getAttribute('data-code');
+  if (!c || !tr.ap || !tr.ap[c]) return;
+  $('trInfo').textContent = apLabel(tr.ap[c]) + '(' + COUNTRY_NAME[COUNTRY_OF[c]] + '): 発着 ' + tr.cnt[c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
+});
+window.addEventListener('resize', function () { if (!$('trScrim').hidden && tr.tab === 'map') drawPoints(); });
 
 /* ---------- 起動 ---------- */
 function buildDow() {
