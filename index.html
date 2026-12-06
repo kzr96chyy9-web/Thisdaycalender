@@ -342,15 +342,17 @@ button.row:hover { background: var(--fill); }
 .tryears { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
 .tryears button { border: 0; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 0 12px; min-height: 30px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .tryears button[aria-pressed="true"] { background: var(--link); color: #fff; }
-.tryd { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.trmap { position: relative; border-radius: 14px; overflow: hidden; background: var(--fill); touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
+.tryd { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(128, 128, 128, .55); }
+.trcolor { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.trcolor .seg button { padding: 0 12px; min-height: 26px; font-size: 12px; }
+.trmap { position: relative; border-radius: 14px; overflow: hidden; background: #0d1b2a; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
 .trmap svg { display: block; width: 100%; height: auto; }
-.trocean { fill: var(--fill); }
-.trland { fill: var(--surface); stroke: var(--line); stroke-width: .7; }
-.trgrat { fill: none; stroke: var(--line); stroke-width: .5; opacity: .8; }
+.trocean { fill: #0d1b2a; }
+.trland { fill: #1f3a56; stroke: #3a5f86; stroke-width: .6; }
+.trgrat { fill: none; stroke: #ffffff; stroke-width: .5; opacity: .08; }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
-.trpt { fill: var(--surface); stroke: var(--fg); cursor: pointer; }
-.trlbl { fill: var(--fg); stroke: var(--surface); paint-order: stroke; font-weight: 600; pointer-events: none; }
+.trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
+.trlbl { fill: #ffffff; stroke: #0d1b2a; paint-order: stroke; font-weight: 600; pointer-events: none; }
 .trctl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
 .trctl button { min-width: 38px; height: 38px; border: 0; border-radius: 10px; background: var(--surface); color: var(--link); font-size: 16px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); cursor: pointer; padding: 0 8px; }
 .trctl button[aria-pressed="true"] { background: var(--link); color: #fff; }
@@ -541,7 +543,7 @@ button.row:hover { background: var(--fill); }
     <p id="stCover" class="msg"></p>
     <p class="msg">登録された搭乗便を1便＝1回として数えています。今日以降の予定とサンプルの予定は含みません。便の登録がなく、日ごとのメモに便名だけを書いた日は、便名の数を回数に数えます(区間マイル・時間には含まれません)。</p>
     <p class="msg">区間マイルは、IATA(国際航空運送協会)のTPM(Ticketed Point Mileage)と同じ考え方で算出しています。出発地と到着地の都市間の大圏距離を、1区間ごとに整数のマイル(法定マイル)で数え、往復でも同じ値になります。東京(羽田・成田)や大阪(伊丹・関西・神戸)のように複数の空港がある都市は、どの空港でも同じ区間マイルになります。kmはマイルから換算した値です。</p>
-    <p class="msg">IATAの公式TPM表は提供元のデータベースで、このカレンダーには入っていません。そのため、公式の値とは数マイル以上ずれることがあります。航空会社が付与する搭乗マイル(区間基本マイレージ)や実際の飛行距離とも一致しません。飛行時間は、登録した出発・到着時刻(現地時間)から、時差と夏時間を考慮して計算した概算です。</p>
+    <p class="msg">IATAの公式TPM表は提供元のデータベースで、このカレンダーには入っていません。そのため、公式の値とは数マイル以上ずれることがあります。航空会社が付与する搭乗マイル(区間基本マイレージ)や実際の飛行距離とも一致しません。飛行時間は、登録した出発・到着時刻(現地時間)から、時差と夏時間を考慮して計算した概算です。時刻が分からない便は、同じ区間(逆向きを含む)で飛行時間が分かる便があれば、その時間を自動で当てはめます(同じ向きを優先し、日付が最も近い便の時間を使います)。</p>
   </div>
 </div>
 
@@ -558,6 +560,10 @@ button.row:hover { background: var(--fill); }
     </span></div>
     <div id="trMapWrap">
       <div class="tryears" id="trYearBar" role="group" aria-label="年で絞り込み"></div>
+      <div class="trcolor"><span>線の色分け</span><span class="seg" id="trColorSeg" role="group" aria-label="ルート線の色分け">
+        <button type="button" data-cb="year" aria-pressed="true">年ごと</button>
+        <button type="button" data-cb="route" aria-pressed="false">区間ごと</button>
+      </span></div>
       <div class="trmap">
         <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
         <div class="trctl">
@@ -2364,32 +2370,20 @@ function legCount(e, date) {
   return isFlightMemo(t) ? t.split(/[\s,、・\/]+/).filter(Boolean).length : 0;
 }
 function calcBoarding() {
-  var R = { total: 0, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, unknown: {} };
+  var legs = collectLegs();
+  var R = { total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
   var byYear = {}, dates = {};
   function unknown(t) { t = String(t).trim(); R.unknown[t] = (R.unknown[t] || 0) + 1; }
-  state.events.forEach(function (e) {
-    if (!e || e.example) return;
-    var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
-    for (var i = 0; i <= n; i++) {
-      var d = i === 0 ? e.date : addDays(e.date, i);
-      if (!boardingOn(e, d)) continue; /* 今日以降は実績に含めない */
-      var fls = flightsOf(e, d), c = fls.length || legCount(e, d);
-      if (!c) continue;
-      var y = d.slice(0, 4), Y = byYear[y] || (byYear[y] = { n: 0, mi: 0, min: 0, dates: {} });
-      R.total += c; Y.n += c; dates[d] = 1; Y.dates[d] = 1;
-      if (!R.first || d < R.first) R.first = d;
-      if (!R.last || d > R.last) R.last = d;
-      fls.forEach(function (f) {
-        var a = resolveAirport(f.from), b = resolveAirport(f.to);
-        if (f.from && !a) unknown(f.from);
-        if (f.to && !b) unknown(f.to);
-        if (!a || !b) return;
-        var mi = tpmMiles(a, b);
-        R.mi += mi; Y.mi += mi; R.miLegs++;
-        var m = durationMin(f.dep, f.arr, a, b, d);
-        if (m !== null) { R.min += m; Y.min += m; R.minLegs++; }
-      });
-    }
+  legs.forEach(function (l) {
+    var Y = byYear[l.y] || (byYear[l.y] = { n: 0, mi: 0, min: 0, dates: {} });
+    Y.n++; dates[l.date] = 1; Y.dates[l.date] = 1;
+    if (!R.first || l.date < R.first) R.first = l.date;
+    if (!R.last || l.date > R.last) R.last = l.date;
+    if (l.fromRaw && !l.a) unknown(l.fromRaw);
+    if (l.toRaw && !l.b) unknown(l.toRaw);
+    if (!l.hasRoute) return;
+    R.mi += l.mi; Y.mi += l.mi; R.miLegs++;
+    if (l.min !== null) { R.min += l.min; Y.min += l.min; R.minLegs++; if (l.auto) R.autoLegs++; }
   });
   R.days = Object.keys(dates).length;
   var cum = 0;
@@ -2428,7 +2422,8 @@ function renderStats() {
   if (b.total) {
     cover.push('区間マイルは' + b.total + '便中' + b.miLegs + '便、飛行時間は' + b.total + '便中' + b.minLegs + '便を集計しています。');
     if (b.miLegs < b.total) cover.push('出発地・到着地が未入力の便や、メモだけの便は含まれません。');
-    if (b.minLegs < b.miLegs) cover.push('出発・到着時刻が未入力、または時刻が不自然な便は、飛行時間に含まれません。');
+    if (b.autoLegs) cover.push('飛行時間のうち' + b.autoLegs + '便は、同じ区間(逆向きを含む)で登録済みの飛行時間から自動で計算しています。');
+    if (b.minLegs < b.miLegs) cover.push('出発・到着時刻が未入力(または不自然)で、同じ区間の登録済みの時間もない便は、飛行時間に含まれません。');
     var names = Object.keys(b.unknown);
     if (names.length) {
       cover.push('空港名を認識できなかったため含まれていない入力: ' + names.slice(0, 8).map(function (k) { return k + '(' + b.unknown[k] + ')'; }).join('、') + (names.length > 8 ? ' ほか' : '') + '。「羽田」「新千歳」「HND」のような空港名や3文字コードに直すと集計されます。');
@@ -2527,6 +2522,29 @@ function airlineOf(no) {
 function airlineName(c) { return AIRLINES[c] ? AIRLINES[c] + ' (' + c + ')' : c; }
 
 /* 搭乗実績を1便ずつの一覧にする(今日以降・サンプルは含まない) */
+/* 区間(空港の組。向きは問わない) */
+function pairKey(l) { return [l.a.code, l.b.code].sort().join('-'); }
+/* 飛行時間が分からない便に、同じ区間で飛行時間が登録されている便の時間を自動で当てはめる。
+   同じ向きを優先し、その中で日付が最も近い便の時間を使う(逆向きだけなら逆向きの時間) */
+function applyRouteTimes(legs) {
+  var known = {};
+  legs.forEach(function (l) {
+    l.auto = false;
+    if (l.hasRoute && l.min !== null) (known[pairKey(l)] || (known[pairKey(l)] = [])).push(l);
+  });
+  legs.forEach(function (l) {
+    if (!l.hasRoute || l.min !== null) return;
+    var list = known[pairKey(l)];
+    if (!list) return;
+    var best = null, bestScore = 0;
+    list.forEach(function (k) {
+      var score = (k.a.code === l.a.code ? 0 : 1000000) + Math.abs(daysBetween(k.date, l.date));
+      if (best === null || score < bestScore) { best = k; bestScore = score; }
+    });
+    l.min = best.min;
+    l.auto = true;
+  });
+}
 function collectLegs() {
   var legs = [];
   state.events.forEach(function (e) {
@@ -2540,19 +2558,22 @@ function collectLegs() {
         fls.forEach(function (f) {
           var a = resolveAirport(f.from), b = resolveAirport(f.to);
           legs.push({ date: d, y: d.slice(0, 4), no: f.no, air: airlineOf(f.no), a: a, b: b, hasRoute: !!(a && b),
+                      fromRaw: f.from, toRaw: f.to, auto: false,
                       mi: a && b ? tpmMiles(a, b) : null, min: durationMin(f.dep, f.arr, a, b, d) });
         });
       } else {
         var t = dayNoteOf(e, d);
         if (isFlightMemo(t)) {
           t.split(/[\s,、・\/]+/).filter(Boolean).forEach(function (k) {
-            legs.push({ date: d, y: d.slice(0, 4), no: k, air: airlineOf(k), a: null, b: null, hasRoute: false, mi: null, min: null });
+            legs.push({ date: d, y: d.slice(0, 4), no: k, air: airlineOf(k), a: null, b: null, hasRoute: false,
+                        fromRaw: '', toRaw: '', auto: false, mi: null, min: null });
           });
         }
       }
     }
   });
   legs.sort(function (p, q) { return p.date < q.date ? -1 : p.date > q.date ? 1 : 0; });
+  applyRouteTimes(legs);
   return legs;
 }
 function calcTravel(legs) {
@@ -2668,11 +2689,12 @@ function svgEl(name, attrs) {
   Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
   return e;
 }
-var YEAR_COLORS = ['#0A84FF', '#FF9F0A', '#30D158', '#BF5AF2', '#FF375F', '#5AC8FA', '#AC8E68', '#FFD60A'];
-var tr = { tab: 'map', year: '', legs: [], R: null, vb: { x: 0, y: 0, w: MAPW, h: MAPH }, labels: false, baseBuilt: false, ptrs: {}, pinch: 0 };
+/* ルート線の12色(白を含む)。暗い地図の上で見分けやすい色にしている */
+var ROUTE_COLORS = ['#0A84FF', '#FF9F0A', '#30D158', '#BF5AF2', '#FF453A', '#64D2FF', '#FFD60A', '#FFFFFF', '#FF6EB4', '#00C7BE', '#C6F135', '#C8A06B'];
+var tr = { tab: 'map', year: '', colorBy: 'year', legs: [], R: null, vb: { x: 0, y: 0, w: MAPW, h: MAPH }, labels: false, baseBuilt: false, ptrs: {}, pinch: 0 };
 
 function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
-function yearColor(y) { return YEAR_COLORS[Math.max(0, trYears().indexOf(y)) % YEAR_COLORS.length]; }
+function yearColor(y) { return ROUTE_COLORS[Math.max(0, trYears().indexOf(y)) % ROUTE_COLORS.length]; }
 
 function buildBase() {
   var svg = $('trSvg');
@@ -2733,19 +2755,27 @@ function fitView() {
 }
 function visibleLegs() { return tr.year ? tr.legs.filter(function (l) { return l.y === tr.year; }) : tr.legs; }
 
+/* 区間ごとの色: 表示中の便で、よく乗った区間から順に12色を割り当てる */
+function routeColorMap(legs) {
+  var cnt = {}, m = {};
+  legs.forEach(function (l) { if (l.hasRoute) { var k = pairKey(l); cnt[k] = (cnt[k] || 0) + 1; } });
+  Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); })
+    .forEach(function (k, i) { m[k] = ROUTE_COLORS[i % ROUTE_COLORS.length]; });
+  return m;
+}
 function drawArcs() {
   var g = $('trArcs');
   if (!g) return;
   g.textContent = '';
-  var groups = {};
-  visibleLegs().forEach(function (l) {
+  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', rc = byRoute ? routeColorMap(vis) : null, groups = {};
+  vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var k = l.y + '|' + [l.a.code, l.b.code].sort().join('-');
-    (groups[k] || (groups[k] = { y: l.y, a: l.a, b: l.b, n: 0 })).n++;
+    var pk = pairKey(l), k = (byRoute ? '' : l.y + '|') + pk;
+    (groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, n: 0 })).n++;
   });
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
-    g.append(svgEl('path', { 'class': 'trarc', d: linePath(gcPoints(o.a, o.b)), stroke: yearColor(o.y),
+    g.append(svgEl('path', { 'class': 'trarc', d: linePath(gcPoints(o.a, o.b)), stroke: byRoute ? rc[o.pk] : yearColor(o.y),
       'stroke-width': Math.min(4.5, 1.5 + 0.8 * Math.log(o.n) / Math.log(2)), 'vector-effect': 'non-scaling-stroke' }));
   });
 }
@@ -2783,7 +2813,7 @@ function renderYearChips() {
     box.append(b);
   }
   chip('すべて', '', '');
-  trYears().forEach(function (y) { chip(y + '年', y, yearColor(y)); });
+  trYears().forEach(function (y) { chip(y + '年', y, tr.colorBy === 'year' ? yearColor(y) : ''); });
 }
 function renderMap(refit) {
   if (!tr.baseBuilt) buildBase();
@@ -2795,7 +2825,7 @@ function renderMap(refit) {
   var parts = [];
   if (!tr.legs.length) parts.push('搭乗実績がまだありません。予定に搭乗便(区間)を登録すると、ここにルートが描かれます。');
   else {
-    parts.push(drawn + '便のルートを表示しています。空港の点をタップすると回数が出ます。');
+    parts.push(drawn + '便のルートを表示しています。空港の点をタップすると回数が出ます。' + (tr.colorBy === 'route' ? '線の色は区間ごと(よく乗った区間から順に12色)です。' : '線の色は年ごとです(12色を順に使います)。'));
     if (drawn < vis.length) parts.push('区間(出発地・到着地)が分からない便が' + (vis.length - drawn) + '便あり、地図には出ていません。');
   }
   if (!world.rings) parts.push('世界地図の海岸線を読み込めなかったため、緯度・経度の線だけで表示しています。初回はインターネット接続が必要です(一度読み込めば端末に保存されます)。');
@@ -2866,7 +2896,7 @@ function renderStatsTab() {
     yl.append(yrow('', [ycell(y + '年'), bar, ycell(String(Y.n), 'stn'), ycell(fmtInt(Y.mi), 'stn'), ycell(sub, 'sub')]));
   });
   box.append(yl);
-  box.append(mk('p', 'msg', '航空会社は便名の先頭2文字から、国・地域と空港は登録した出発地・到着地から集計しています。区間(空港)が分からない便は、空港・区間・国・距離の集計に含まれません。'));
+  box.append(mk('p', 'msg', '航空会社は便名の先頭2文字から、国・地域と空港は登録した出発地・到着地から集計しています。区間(空港)が分からない便は、空港・区間・国・距離の集計に含まれません。飛行時間は、同じ区間で登録済みの時間があれば自動で当てはめています。'));
 }
 
 /* ---- 開閉と操作 ---- */
@@ -2904,6 +2934,13 @@ $('trYearBar').addEventListener('click', function (ev) {
   if (!b) return;
   tr.year = b.getAttribute('data-y');
   renderMap(true);
+});
+document.querySelectorAll('#trColorSeg button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    tr.colorBy = b.getAttribute('data-cb');
+    document.querySelectorAll('#trColorSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    renderMap(false);
+  });
 });
 $('trZoomIn').addEventListener('click', function () { var v = tr.vb; zoomAt(1 / 1.6, v.x + v.w / 2, v.y + v.h / 2); });
 $('trZoomOut').addEventListener('click', function () { var v = tr.vb; zoomAt(1.6, v.x + v.w / 2, v.y + v.h / 2); });
