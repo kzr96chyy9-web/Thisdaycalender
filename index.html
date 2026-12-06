@@ -366,6 +366,7 @@ button.row:hover { background: var(--fill); }
 .trb i { display: block; height: 100%; border-radius: 4px; background: var(--link); }
 .trc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .sty.trmi { grid-template-columns: 52px 1fr 36px 76px; }
+.fltnote { font-size: 12px; color: var(--muted); padding: 2px 4px 0; line-height: 1.4; }
 .topr { display: flex; align-items: center; gap: 8px; }
 .pill.sm { height: 32px; padding: 0 12px; font-size: 13px; position: relative; }
 .pill.attn::after { content: ""; position: absolute; top: 3px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -547,6 +548,7 @@ button.row:hover { background: var(--fill); }
   </div>
 </div>
 
+<datalist id="flightNoList"></datalist>
 <div id="trScrim" class="scrim" hidden>
   <div class="sheet trsheet" role="dialog" aria-modal="true" aria-labelledby="trTitle">
     <div class="sheet-head">
@@ -1247,13 +1249,88 @@ function syncDur() {
   renderDayRows();
 }
 var MAX_FLIGHTS = 10;
+/* ---- 同じ便名の過去の入力から、区間と出発・到着時刻を自動入力する ---- */
+/* 便名のゆれ(JL091 / JL 91 / jl0091)をそろえる */
+function normFlightNo(v) {
+  var t = String(v || '').toUpperCase().replace(/[\s\u3000\-]/g, '');
+  var m = /^([A-Z0-9]{2})0*(\d+)([A-Z]?)$/.exec(t);
+  return m ? m[1] + m[2] + m[3] : t;
+}
+/* 時刻が登録されている便だけを、便名ごとに集める */
+function flightHistory() {
+  var map = {};
+  state.events.forEach(function (e) {
+    if (!e || e.example || !e.flights || typeof e.flights !== 'object') return;
+    Object.keys(e.flights).forEach(function (d) {
+      (Array.isArray(e.flights[d]) ? e.flights[d] : []).forEach(function (f) {
+        if (!f || !f.no || !(f.dep || f.arr)) return;
+        var key = normFlightNo(f.no);
+        if (key) (map[key] || (map[key] = [])).push({ date: d, no: String(f.no), from: f.from || '', to: f.to || '', dep: f.dep || '', arr: f.arr || '' });
+      });
+    });
+  });
+  return map;
+}
+function sameAirportText(x, y) {
+  var a = resolveAirport(x), b = resolveAirport(y);
+  return a && b ? a.code === b.code : normAp(x) === normAp(y);
+}
+/* 入力日に最も近い記録を選ぶ(出発・到着の両方がある記録を優先)。区間が入力済みなら、同じ区間の記録だけを使う */
+function pickFlightMemory(no, date, fromTxt, toTxt) {
+  var list = flightHistory()[normFlightNo(no)], best = null, bs = 0;
+  if (!list) return null;
+  list.forEach(function (r) {
+    if (fromTxt && r.from && !sameAirportText(fromTxt, r.from)) return;
+    if (toTxt && r.to && !sameAirportText(toTxt, r.to)) return;
+    var score = (r.dep && r.arr ? 0 : 500000) + Math.abs(daysBetween(r.date, date));
+    if (best === null || score < bs) { best = r; bs = score; }
+  });
+  return best;
+}
+function autofillFlight(date, f, inputs, note) {
+  var keys = ['from', 'dep', 'to', 'arr'];
+  function typed(key) { return inputs[key].dataset.auto === '1' ? '' : (inputs[key].value || '').trim(); }
+  var r = f.no && f.no.trim() ? pickFlightMemory(f.no, date, typed('from'), typed('to')) : null;
+  var filled = 0;
+  keys.forEach(function (key) {
+    var el = inputs[key], isAuto = el.dataset.auto === '1';
+    if (r && r[key] && (isAuto || !(el.value || '').trim())) {
+      el.value = r[key]; f[key] = r[key]; el.dataset.auto = '1'; filled++;
+    } else if (isAuto) {                      /* 前の便名で自動入力した値は、新しい便名に記録がなければ消す */
+      el.value = ''; f[key] = ''; delete el.dataset.auto;
+    }
+  });
+  if (r && filled) {
+    note.textContent = '「' + r.no + '」の前回の入力(' + jpDate(r.date) + ')から、区間と時刻を自動入力しました。変更もできます。';
+    note.hidden = false;
+  } else { note.textContent = ''; note.hidden = true; }
+}
+/* 便名の入力候補(過去に時刻を登録した便名) */
+function refreshFlightList() {
+  var box = $('flightNoList'), hist = flightHistory(), rows = [];
+  box.textContent = '';
+  Object.keys(hist).forEach(function (k) {
+    var r = hist[k].slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
+    rows.push(r);
+  });
+  rows.sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 200).forEach(function (r) {
+    var o = document.createElement('option');
+    o.value = r.no;
+    o.label = [r.from, r.to].filter(Boolean).join('→') + ' ' + (r.dep || '') + (r.arr ? '-' + r.arr : '');
+    box.append(o);
+  });
+}
 function flightRow(date, k, md) {
-  var f = state.flights[date][k];
+  var f = state.flights[date][k], inputs = {};
+  var note = h('div', { class: 'fltnote' });
+  note.hidden = true;
   function field(key, ph, label, type) {
     var inp = h('input', { type: type || 'text', maxlength: '40', autocomplete: 'off', placeholder: ph, 'aria-label': md + 'の' + (k + 1) + '便目 ' + label });
-    if (key === 'no') inp.id = 'fl-' + date + '-' + k;
+    if (key === 'no') { inp.id = 'fl-' + date + '-' + k; inp.setAttribute('list', 'flightNoList'); }
     inp.value = f[key] || '';
-    inp.addEventListener('input', function () { f[key] = inp.value; });
+    inputs[key] = inp;
+    inp.addEventListener('input', function () { f[key] = inp.value; delete inp.dataset.auto; });
+    if (key === 'no') inp.addEventListener('change', function () { f.no = inp.value; autofillFlight(date, f, inputs, note); });
     return inp;
   }
   return h('div', { class: 'flt' },
@@ -1265,7 +1342,8 @@ function flightRow(date, k, md) {
         renderDayRows();
       } })),
     h('div', { class: 'l2' }, field('from', '出発地(例 羽田)', '出発地'), field('dep', '', '出発時刻', 'time')),
-    h('div', { class: 'l2' }, field('to', '到着地(例 新千歳)', '到着地'), field('arr', '', '到着時刻', 'time')));
+    h('div', { class: 'l2' }, field('to', '到着地(例 新千歳)', '到着地'), field('arr', '', '到着時刻', 'time')),
+    note);
 }
 function renderDayRows(focusId) {
   var n = durOf(), s = $('fStart').value;
@@ -1325,6 +1403,7 @@ function renderCats() {
 }
 function openSheet(e, focusDate) {
   if (!state.canWrite) return;
+  refreshFlightList();
   state.editing = e ? e.id : null;
   state.dayNotes = {};
   state.flights = {};
