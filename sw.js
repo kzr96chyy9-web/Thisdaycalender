@@ -1,5 +1,5 @@
 /* この日カレンダー: オフライン用キャッシュ。アプリの内容を更新したときは CACHE の番号を上げてください。 */
-var CACHE = 'konohi-calendar-v7';
+var CACHE = 'konohi-calendar-v9';
 var ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -8,7 +8,8 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      /* 地図データ用の保存(konohi-calendar-map…)は、アプリの更新で消さない */
+      return Promise.all(keys.filter(function (k) { return k !== CACHE && k.indexOf('konohi-calendar-map') !== 0; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

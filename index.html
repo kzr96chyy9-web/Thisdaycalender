@@ -350,6 +350,8 @@ button.row:hover { background: var(--fill); }
 .trocean { fill: #0d1b2a; }
 .trland { fill: #1f3a56; stroke: #3a5f86; stroke-width: .6; }
 .trgrat { fill: none; stroke: #ffffff; stroke-width: .5; opacity: .08; }
+.trvis path { fill: #2f6f9f; stroke: none; }
+.trborder { fill: none; stroke: #6d93b8; stroke-width: .5; opacity: .85; }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
 .trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
 .trlbl { fill: #ffffff; stroke: #0d1b2a; paint-order: stroke; font-weight: 600; pointer-events: none; }
@@ -367,6 +369,14 @@ button.row:hover { background: var(--fill); }
 .trc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .sty.trmi { grid-template-columns: 52px 1fr 36px 76px; }
 .fltnote { font-size: 12px; color: var(--muted); padding: 2px 4px 0; line-height: 1.4; }
+.aprow { display: grid; gap: 4px; padding: 10px 12px; }
+.aprow label { font-size: 12px; color: var(--muted); }
+.list .aprow input, .list .aprow select { width: 100%; min-height: 40px; border: 0; border-radius: 8px; padding: 0 10px; background: var(--fill); color: var(--fg); font-size: 16px; font-family: inherit; box-sizing: border-box; display: block; }
+.aprow2 { display: flex; align-items: center; gap: 4px; padding: 10px 12px; }
+.aprow2 .aptxt { flex: 1; min-width: 0; }
+.aprow2 .apn { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.aprow2 .apd { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.aprow2 .textbtn.danger { color: var(--accent); }
 .topr { display: flex; align-items: center; gap: 8px; }
 .pill.sm { height: 32px; padding: 0 12px; font-size: 13px; position: relative; }
 .pill.attn::after { content: ""; position: absolute; top: 3px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -538,7 +548,7 @@ button.row:hover { background: var(--fill); }
       <div class="strow"><span>初めての搭乗</span><span id="stFirst">-</span></div>
       <div class="strow"><span>直近の搭乗</span><span id="stLast">-</span></div>
     </div>
-    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button></div>
+    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button></div>
     <div class="dayhelp">年ごとの搭乗実績</div>
     <div class="list" id="stYears"></div>
     <p id="stCover" class="msg"></p>
@@ -576,8 +586,35 @@ button.row:hover { background: var(--fill); }
         </div>
       </div>
       <p id="trInfo" class="msg"></p>
+      <div class="bkbtns" style="padding:0 4px 10px"><button type="button" id="apOpenMap" class="btn">空港を追加・管理</button></div>
     </div>
     <div id="trStats" hidden></div>
+  </div>
+</div>
+
+<div id="apScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="apTitle">空港の追加・管理</h2>
+      <button type="button" id="apClose" class="textbtn strong r">完了</button>
+    </div>
+    <div class="dayhelp" id="apFormTitle">新しい空港を追加</div>
+    <div class="list">
+      <div class="aprow"><label for="apName">空港名(例: 但馬空港)</label><input id="apName" type="text" maxlength="40" autocomplete="off"></div>
+      <div class="aprow"><label for="apCoord">緯度・経度(例: 35.5128, 134.7872)</label><input id="apCoord" type="text" autocomplete="off" placeholder="Googleマップの座標をそのまま貼り付け"></div>
+      <div class="aprow"><label for="apCode">3〜4文字のコード(任意。空欄なら自動で付けます)</label><input id="apCode" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="例: TJH"></div>
+      <div class="aprow"><label for="apTz">時差(標準時)</label><select id="apTz"></select></div>
+      <div class="aprow"><label for="apDst">夏時間</label><select id="apDst"></select></div>
+      <div class="aprow"><label for="apCountry">国・地域</label><select id="apCountry"></select><input id="apCountryOther" type="text" maxlength="30" autocomplete="off" placeholder="国・地域の名前" hidden></div>
+      <div class="aprow"><label for="apAlias">別名(任意。カンマで区切る)</label><input id="apAlias" type="text" maxlength="200" autocomplete="off" placeholder="例: コウノトリ但馬, 豊岡"></div>
+      <div class="aprow"><div class="bkbtns"><button type="button" id="apSave" class="btn">追加</button><button type="button" id="apCancel" class="btn" hidden>編集をやめる</button></div></div>
+    </div>
+    <p id="apMsg" class="msg" role="status"></p>
+    <div class="dayhelp">追加した空港</div>
+    <div class="list" id="apList"></div>
+    <p class="msg">追加した空港は、搭乗便の「出発地」「到着地」に、空港名・別名・コードのどれかを入力すると認識されます(名前は日本語2文字以上、英字は4文字以上)。位置は、Googleマップで場所を長押し(パソコンは右クリック)すると出る座標が使えます。時差は、飛行時間の計算に使います。夏時間のある地域は、標準時の時差と夏時間の規則を選んでください(例: ロンドンはUTC+0:00と「欧州」)。</p>
+    <p class="msg">内蔵の空港と同じコードで追加すると、その空港の位置などを上書きできます(区間マイルも、上書きした位置で計算します)。削除すると元に戻ります。追加した空港は、この端末に保存され、「バックアップ」の書き出し・コピーにも含まれます。</p>
   </div>
 </div>
 
@@ -1877,24 +1914,25 @@ function renderBk() {
   btn.title = lb ? '最終バックアップ: ' + fmtDate(lb) : 'まだバックアップしていません';
   if ($('bkScrim').hidden) return;
 
-  $('bkInfo').textContent = '保存されている予定: ' + n + '件 / ' + (lb ? '最終バックアップ: ' + fmtDate(lb) : 'まだバックアップしていません');
-  $('bkExport').disabled = $('bkShare').disabled = n === 0 || bk.busy;
+  $('bkInfo').textContent = '保存されている予定: ' + n + '件' + (CUSTOM_APS.length ? '・追加した空港: ' + CUSTOM_APS.length + '件' : '') + ' / ' + (lb ? '最終バックアップ: ' + fmtDate(lb) : 'まだバックアップしていません');
+  var hasData = n > 0 || CUSTOM_APS.length > 0;
+  $('bkExport').disabled = $('bkShare').disabled = !hasData || bk.busy;
   $('bkImportWrap').hidden = !state.canWrite;
   $('bkPick').disabled = bk.busy;
   $('bkPasteGo').disabled = bk.busy;
-  $('bkCopy').disabled = n === 0 || bk.busy;
+  $('bkCopy').disabled = !hasData || bk.busy;
 
   var p = bk.pending;
   $('bkPend').hidden = !p;
   if (p) {
-    var t = '「' + p.name + '」: 全' + p.items.length + '件(新規' + p.fresh.length + '件、すでにある予定' + (p.items.length - p.fresh.length) + '件)';
+    var t = '「' + p.name + '」: 全' + p.items.length + '件(新規' + p.fresh.length + '件、すでにある予定' + (p.items.length - p.fresh.length) + '件)' + (p.aps.length ? '、追加した空港' + p.aps.length + '件(うち新規・変更' + p.apNew + '件)' : '');
     if (p.skipped) t += '。読み込めない項目が' + p.skipped + '件ありました(無視します)';
     $('bkPendText').textContent = t + '。';
-    $('bkAdd').textContent = '新規の' + p.fresh.length + '件を追加';
-    $('bkAdd').disabled = bk.busy || p.fresh.length === 0;
+    $('bkAdd').textContent = '新規の' + p.fresh.length + '件' + (p.apNew ? '+空港' + p.apNew + '件' : '') + 'を追加';
+    $('bkAdd').disabled = bk.busy || (p.fresh.length === 0 && !p.apNew);
     $('bkReplace').textContent = bk.confirmReplace ? '本当に置き換える(いまの' + state.events.length + '件は消えます)' : 'すべて置き換える…';
     $('bkReplace').className = 'btn' + (bk.confirmReplace ? ' red' : '');
-    $('bkReplace').disabled = bk.busy;
+    $('bkReplace').disabled = bk.busy || p.items.length === 0;
     $('bkCancel').disabled = bk.busy;
     $('bkPendHint').textContent = bk.confirmReplace
       ? '置き換える前に、いまの予定を「ファイルに書き出す」で保存しておくと安心です。'
@@ -1935,7 +1973,8 @@ function buildBackup() {
     version: 1,
     exportedAt: new Date().toISOString(),
     count: list.length,
-    events: list
+    events: list,
+    airports: CUSTOM_APS.map(function (c) { return Object.assign({}, c, { aliases: (c.aliases || []).slice() }); })
   };
 }
 function backupFile() {
@@ -1944,7 +1983,7 @@ function backupFile() {
 }
 function doExport() {
   var b = backupFile();
-  if (!b.data.count) { bkMsg('書き出せる予定がありません。', 'err'); return; }
+  if (!b.data.count && !b.data.airports.length) { bkMsg('書き出せる予定がありません。', 'err'); return; }
   try {
     var url = URL.createObjectURL(new Blob([b.text], { type: 'application/json' }));
     var a = document.createElement('a');
@@ -1962,7 +2001,7 @@ function doExport() {
 }
 async function doShare() {
   var b = backupFile();
-  if (!b.data.count) { bkMsg('書き出せる予定がありません。', 'err'); return; }
+  if (!b.data.count && !b.data.airports.length) { bkMsg('書き出せる予定がありません。', 'err'); return; }
   try {
     var file = new File([b.text], b.name, { type: 'application/json' });
     await navigator.share({ files: [file], title: 'この日カレンダーのバックアップ' });
@@ -2049,8 +2088,10 @@ function loadBackupText(text, name) {
   if (!arr) { bkMsg('このカレンダーのバックアップではないようです。', 'err'); renderBk(); return; }
   var items = [];
   arr.forEach(function (x) { var n = normalizeEvent(x); if (n) items.push(n); });
-  if (!items.length) { bkMsg('読み込める予定が見つかりませんでした。', 'err'); renderBk(); return; }
-  bk.pending = { name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length };
+  var hasAps = !Array.isArray(json) && Array.isArray(json.airports), aps = hasAps ? json.airports.map(cleanCustomAirport).filter(Boolean) : [];
+  if (!items.length && !aps.length) { bkMsg('読み込める予定が見つかりませんでした。', 'err'); renderBk(); return; }
+  var apNew = aps.filter(function (c) { return !CUSTOM_APS.some(function (x) { return JSON.stringify(x) === JSON.stringify(c); }); });
+  bk.pending = { name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
   renderBk();
 }
 function onPickFile(file) {
@@ -2066,7 +2107,7 @@ function onPickFile(file) {
 }
 async function doCopy() {
   var data = buildBackup();
-  if (!data.count) { bkMsg('コピーできる予定がありません。', 'err'); return; }
+  if (!data.count && !data.airports.length) { bkMsg('コピーできる予定がありません。', 'err'); return; }
   var text = JSON.stringify(data);
   var ok = false;
   try {
@@ -2120,11 +2161,18 @@ async function applyImport(mode) {
       state.events = mode === 'replace' ? recs : state.events.concat(recs);
       saveLocal();
     }
+    var apMsgText = '';
+    if (p.hasAps) {
+      if (mode === 'replace') CUSTOM_APS = p.aps.slice();
+      else p.aps.forEach(function (c) { var i = CUSTOM_APS.map(function (x) { return x.code; }).indexOf(c.code); if (i >= 0) CUSTOM_APS[i] = c; else CUSTOM_APS.push(c); });
+      saveCustomAirports(); rebuildAirportData();
+      apMsgText = ' 追加した空港は' + CUSTOM_APS.length + '件になりました。';
+    }
     bk.pending = null;
     bk.confirmReplace = false;
     $('bkPaste').value = '';
-    bkMsg(mode === 'replace' ? list.length + '件に置き換えました。' : list.length + '件を追加しました。');
-    render();
+    bkMsg((mode === 'replace' ? list.length + '件に置き換えました。' : list.length + '件を追加しました。') + apMsgText);
+    render(); refreshAfterAirportChange();
   } catch (err) {
     bkMsg(errText(err, '読み込み'), 'err');
   } finally {
@@ -2371,23 +2419,32 @@ function normAp(s) {
     .replace(/[\s\u3000\-_.・･,，、\/／()（）\[\]【】「」]/g, '')
     .replace(/国際空港|国際|空港|international|airport|intl/g, '');
 }
-var AP = {}, AP_ALIAS = [];
-AIRPORT_SRC.forEach(function (line) {
-  var f = line.split(',');
-  var a = { code: f[0], lat: Number(f[1]), lon: Number(f[2]), tz: Number(f[3]), dst: f[4] || '', name: (f[5] || '').split('|')[0] || f[0] };
-  AP[a.code] = a;
-  (f[5] || '').split('|').forEach(function (n) { n = normAp(n); if (n) AP_ALIAS.push([n, a.code]); });
-});
-AP_ALIAS.sort(function (x, y) { return y[0].length - x[0].length; });
-var apCache = new Map();
+var AP = {}, AP_ALIAS = [], apCache = new Map(), CUSTOM_APS = [];
+/* 内蔵の空港 + 自分で追加した空港(同じコードなら追加したほうが優先)から、検索用のデータを作る */
+function buildAirports() {
+  Object.keys(AP).forEach(function (k) { delete AP[k]; });
+  AP_ALIAS.length = 0;
+  apCache.clear();
+  CUSTOM_APS.forEach(function (c) {
+    AP[c.code] = { code: c.code, lat: c.lat, lon: c.lon, tz: c.tz, dst: c.dst, name: c.name, custom: true };
+    [c.name].concat(c.aliases || []).forEach(function (n) { n = normAp(n); if (n) AP_ALIAS.push([n, c.code]); });
+  });
+  AIRPORT_SRC.forEach(function (line) {
+    var f = line.split(',');
+    if (!AP[f[0]]) AP[f[0]] = { code: f[0], lat: Number(f[1]), lon: Number(f[2]), tz: Number(f[3]), dst: f[4] || '', name: (f[5] || '').split('|')[0] || f[0] };
+    (f[5] || '').split('|').forEach(function (n) { n = normAp(n); if (n) AP_ALIAS.push([n, f[0]]); });
+  });
+  AP_ALIAS.sort(function (x, y) { return y[0].length - x[0].length; });
+}
+buildAirports();
 /* 「羽田」「HND」「東京(羽田)」「羽田空港」などから空港を探す。分からなければ null。 */
 function resolveAirport(text) {
   var raw = String(text || '').trim();
   if (!raw) return null;
   if (apCache.has(raw)) return apCache.get(raw);
-  var hit = null, toks = raw.split(/[^A-Za-z]+/);
+  var hit = null, toks = raw.split(/[^A-Za-z0-9]+/);
   for (var i = 0; i < toks.length && !hit; i++) {
-    if (toks[i].length === 3 && AP[toks[i].toUpperCase()]) hit = AP[toks[i].toUpperCase()];
+    if ((toks[i].length === 3 || toks[i].length === 4) && AP[toks[i].toUpperCase()]) hit = AP[toks[i].toUpperCase()];
   }
   if (!hit) {
     var q = normAp(raw);
@@ -2412,7 +2469,7 @@ var CITY_PT = {
 var CITY_OF = {};
 Object.keys(CITY_PT).forEach(function (c) { CITY_PT[c][2].split(' ').forEach(function (ap) { CITY_OF[ap] = c; }); });
 function tpmPoint(a) {
-  var c = CITY_OF[a.code];
+  var c = a.custom ? null : CITY_OF[a.code];   /* 自分で追加・上書きした空港は、その座標を使う */
   return c ? { id: c, lat: CITY_PT[c][0], lon: CITY_PT[c][1] } : { id: a.code, lat: a.lat, lon: a.lon };
 }
 var KM_PER_MILE = 1.609344;
@@ -2516,7 +2573,7 @@ function renderStats() {
     if (b.minLegs < b.miLegs) cover.push('出発・到着時刻が未入力(または不自然)で、同じ区間の登録済みの時間もない便は、飛行時間に含まれません。');
     var names = Object.keys(b.unknown);
     if (names.length) {
-      cover.push('空港名を認識できなかったため含まれていない入力: ' + names.slice(0, 8).map(function (k) { return k + '(' + b.unknown[k] + ')'; }).join('、') + (names.length > 8 ? ' ほか' : '') + '。「羽田」「新千歳」「HND」のような空港名や3文字コードに直すと集計されます。');
+      cover.push('空港名を認識できなかったため含まれていない入力: ' + names.slice(0, 8).map(function (k) { return k + '(' + b.unknown[k] + ')'; }).join('、') + (names.length > 8 ? ' ほか' : '') + '。「羽田」「新千歳」「HND」のような空港名や3文字コードに直すか、「空港を追加・管理」から登録すると集計されます。');
     }
   }
   $('stCover').textContent = cover.join(' ');
@@ -2588,8 +2645,24 @@ Object.keys(COUNTRY_SRC).forEach(function (iso) {
   COUNTRY_NAME[iso] = p[0];
   p[1].split(' ').forEach(function (c) { COUNTRY_OF[c] = iso; });
 });
-Object.keys(AP).forEach(function (c) { if (!COUNTRY_OF[c]) COUNTRY_OF[c] = 'JP'; });
-function flagOf(iso) { return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65); }
+AIRPORT_SRC.forEach(function (line) { var c = line.split(',')[0]; if (!COUNTRY_OF[c]) COUNTRY_OF[c] = 'JP'; });
+var COUNTRY_BASE = {};
+Object.keys(COUNTRY_OF).forEach(function (c) { COUNTRY_BASE[c] = COUNTRY_OF[c]; });
+/* 自分で追加した空港の国・地域を反映する(国名を入力した場合は「Z:国名」のキーで扱う) */
+function rebuildCountries() {
+  Object.keys(COUNTRY_OF).forEach(function (k) { delete COUNTRY_OF[k]; });
+  Object.keys(COUNTRY_BASE).forEach(function (k) { COUNTRY_OF[k] = COUNTRY_BASE[k]; });
+  Object.keys(COUNTRY_NAME).forEach(function (k) { if (k.indexOf('Z:') === 0) delete COUNTRY_NAME[k]; });
+  CUSTOM_APS.forEach(function (c) {
+    if (c.cc && COUNTRY_NAME[c.cc]) COUNTRY_OF[c.code] = c.cc;
+    else if (c.cn || c.cc) { var key = 'Z:' + (c.cn || c.cc); COUNTRY_NAME[key] = c.cn || c.cc; COUNTRY_OF[c.code] = key; }
+    else delete COUNTRY_OF[c.code];
+  });
+}
+function flagOf(iso) {
+  if (!/^[A-Z]{2}$/.test(iso)) return '\uD83C\uDF10';
+  return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65);
+}
 
 /* 航空会社(便名の先頭2文字) */
 var AIRLINES = {
@@ -2698,10 +2771,18 @@ function sortedEntries(obj) {
 function apLabel(a) { return a.name + ' ' + a.code; }
 
 /* ---- 世界地図(Natural Earth 図法) ---- */
-var WORLD_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json';
-var WORLD_KEY = 'konohi-calendar-worldmap-v1';
-var world = { rings: null, tried: false };
-function topoRings(topo) {
+var WORLD_BASE = 'https://cdn.jsdelivr.net/npm/world-atlas@2/';
+var MAP_CACHE = 'konohi-calendar-map-v1';
+var MIN_W = 24, HI_W = 420;
+var world = { lo: null, hi: null, loTried: false, hiState: '' };
+/* 国・地域コード(ISO 3166-1 alpha-2)→ 数字コード。地図データの国の識別に使う */
+var ISO_NUM = { JP: 392, KR: 410, TW: 158, CN: 156, HK: 344, MO: 446, PH: 608, SG: 702, TH: 764, VN: 704, MY: 458, ID: 360, IN: 356, MV: 462, LK: 144,
+  BD: 50, NP: 524, MN: 496, AE: 784, QA: 634, TR: 792, GB: 826, IE: 372, PT: 620, FR: 250, DE: 276, NL: 528, BE: 56, CH: 756, AT: 40, IT: 380,
+  ES: 724, DK: 208, SE: 752, NO: 578, CZ: 203, PL: 616, FI: 246, GR: 300, RU: 643, US: 840, CA: 124, MX: 484, GU: 316, MP: 580, AU: 36, NZ: 554,
+  ZA: 710, EG: 818, BR: 76, AR: 32, PE: 604 };
+
+/* TopoJSON(world-atlas)を読み取る。countries(国ごとの形)・land(陸地全体)・国境線(2つ以上の国が共有する線)を取り出す */
+function topoParse(topo) {
   var tf = topo.transform, sx = tf ? tf.scale[0] : 1, sy = tf ? tf.scale[1] : 1, tx = tf ? tf.translate[0] : 0, ty = tf ? tf.translate[1] : 0;
   var arcs = (topo.arcs || []).map(function (arc) {
     var x = 0, y = 0;
@@ -2716,32 +2797,78 @@ function topoRings(topo) {
     idx.forEach(function (i) { var a = arcPts(i); pts = pts.concat(pts.length ? a.slice(1) : a); });
     return pts;
   }
-  var rings = [];
-  function geom(g) {
+  /* 図形g(Polygon / MultiPolygon / GeometryCollection)の輪郭ごとに fn(弧の番号の並び) を呼ぶ */
+  function walk(g, fn) {
     if (!g) return;
-    if (g.type === 'GeometryCollection') (g.geometries || []).forEach(geom);
-    else if (g.type === 'Polygon') g.arcs.forEach(function (r) { rings.push(ring(r)); });
-    else if (g.type === 'MultiPolygon') g.arcs.forEach(function (poly) { poly.forEach(function (r) { rings.push(ring(r)); }); });
+    if (g.type === 'GeometryCollection') (g.geometries || []).forEach(function (x) { walk(x, fn); });
+    else if (g.type === 'Polygon') g.arcs.forEach(fn);
+    else if (g.type === 'MultiPolygon') g.arcs.forEach(function (poly) { poly.forEach(fn); });
   }
-  Object.keys(topo.objects || {}).forEach(function (k) { geom(topo.objects[k]); });
-  return rings;
+  var obj = topo.objects || {}, out = { land: [], countries: [], borders: [] };
+  if (obj.countries && obj.countries.type === 'GeometryCollection') {
+    var use = {};
+    (obj.countries.geometries || []).forEach(function (g, gi) {
+      var id = g.id !== undefined && g.id !== null ? String(g.id) : 'g' + gi, rings = [];
+      walk(g, function (idx) {
+        rings.push(ring(idx));
+        idx.forEach(function (i) { var n = i < 0 ? ~i : i; (use[n] || (use[n] = {}))[id] = 1; });
+      });
+      out.countries.push({ id: id, name: (g.properties && g.properties.name) || '', rings: rings, d: '' });
+    });
+    Object.keys(use).forEach(function (n) { if (Object.keys(use[n]).length >= 2 && arcs[+n]) out.borders.push(arcs[+n]); });
+  }
+  if (obj.land) walk(obj.land, function (idx) { out.land.push(ring(idx)); });
+  if (!out.land.length && !out.countries.length) Object.keys(obj).forEach(function (k) { walk(obj[k], function (idx) { out.land.push(ring(idx)); }); });
+  return out;
+}
+/* 地図データの取得。端末に保存済みならそれを使い、なければ通信して保存する */
+function getTopo(url, lsKey, done) {
+  function parse(text) {
+    try { var t = topoParse(JSON.parse(text)); return (t.land.length || t.countries.length) ? t : null; } catch (e) { return null; }
+  }
+  function net() {
+    fetch(url).then(function (res) {
+      if (!res.ok) throw new Error('http');
+      var keep = res.clone();
+      return res.text().then(function (txt) { return [keep, txt]; });
+    }).then(function (a) {
+      var t = parse(a[1]);
+      if (!t) throw new Error('parse');
+      if (window.caches) caches.open(MAP_CACHE).then(function (c) { return c.put(url, a[0]); }).catch(function () {});
+      else if (lsKey) { try { localStorage.setItem(lsKey, a[1]); } catch (e) {} }
+      done(t);
+    }).catch(function () { done(null); });
+  }
+  if (window.caches) {
+    caches.open(MAP_CACHE).then(function (c) { return c.match(url); }).then(function (r) { return r ? r.text() : ''; })
+      .then(function (txt) { var t = txt ? parse(txt) : null; if (t) done(t); else net(); }).catch(net);
+    return;
+  }
+  try { var c = lsKey ? localStorage.getItem(lsKey) : ''; var t = c ? parse(c) : null; if (t) { done(t); return; } } catch (e) {}
+  net();
 }
 function loadWorld(done) {
-  if (world.rings) { done(true); return; }
-  try {
-    var c = localStorage.getItem(WORLD_KEY);
-    if (c) { var r = topoRings(JSON.parse(c)); if (r.length) { world.rings = r; done(true); return; } }
-  } catch (e) {}
-  if (world.tried) { done(false); return; }
-  world.tried = true;
-  fetch(WORLD_URL).then(function (res) { if (!res.ok) throw new Error('http'); return res.text(); }).then(function (t) {
-    var r = topoRings(JSON.parse(t));
-    if (!r.length) throw new Error('empty');
-    world.rings = r;
-    try { localStorage.setItem(WORLD_KEY, t); } catch (e) {}
-    done(true);
-  }).catch(function () { world.tried = false; done(false); });
+  if (world.lo) { done(true); return; }
+  if (world.loTried) { done(false); return; }
+  world.loTried = true;
+  getTopo(WORLD_BASE + 'countries-110m.json', 'konohi-calendar-worldmap-v2', function (t) {
+    if (t) { world.lo = t; done(true); return; }
+    getTopo(WORLD_BASE + 'land-110m.json', 'konohi-calendar-worldmap-v1', function (t2) {
+      if (t2) world.lo = t2; else world.loTried = false;
+      done(!!t2);
+    });
+  });
 }
+/* 拡大したときに使う、より詳細な地図(1:50m)を読み込む */
+function loadHiWorld() {
+  if (world.hi || world.hiState === 'loading' || world.hiState === 'fail') return;
+  world.hiState = 'loading';
+  getTopo(WORLD_BASE + 'countries-50m.json', '', function (t) {
+    if (t) { world.hi = t; world.hiState = 'ok'; } else world.hiState = 'fail';
+    if (!$('trScrim').hidden && tr.tab === 'map') renderMap(false);
+  });
+}
+
 function projNE(lon, lat) {
   var l = lon * Math.PI / 180, p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
   return [l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4))),
@@ -2786,43 +2913,102 @@ var tr = { tab: 'map', year: '', colorBy: 'year', legs: [], R: null, vb: { x: 0,
 function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
 function yearColor(y) { return ROUTE_COLORS[Math.max(0, trYears().indexOf(y)) % ROUTE_COLORS.length]; }
 
+function gratD(step) {
+  var g = '', i, p, m;
+  for (var lo = -180 + step; lo < 180; lo += step) { m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m); }
+  for (var la = -90 + step; la < 90; la += step) { m = []; for (i = -180; i <= 180; i += 5) m.push([i, la]); g += linePath(m); }
+  return g;
+}
 function buildBase() {
   var svg = $('trSvg');
   svg.textContent = '';
   var left = [], right = [], i;
   for (i = -90; i <= 90; i += 5) { left.push([-180, i]); right.unshift([180, i]); }
-  var ocean = left.concat(right);
-  svg.append(svgEl('path', { 'class': 'trocean', d: linePath(ocean) + 'Z' }));
-  var g = '';
-  for (var lo = -150; lo <= 150; lo += 30) { var m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m); }
-  for (var la = -60; la <= 60; la += 30) { var m2 = []; for (i = -180; i <= 180; i += 5) m2.push([i, la]); g += linePath(m2); }
-  svg.append(svgEl('path', { 'class': 'trgrat', d: g, 'vector-effect': 'non-scaling-stroke' }));
-  var land = svgEl('g', { id: 'trLand' });
-  svg.append(land, svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
+  svg.append(svgEl('path', { 'class': 'trocean', d: linePath(left.concat(right)) + 'Z' }));
+  [30, 10, 5].forEach(function (st) { svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' + st, d: gratD(st), 'vector-effect': 'non-scaling-stroke' })); });
+  svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
   tr.baseBuilt = true;
 }
-function drawLand() {
-  var land = $('trLand');
-  if (!land || !world.rings) return;
+function ringsD(rings) {
   var d = '';
-  world.rings.forEach(function (ring) {
+  rings.forEach(function (ring) {
     ring.forEach(function (p, i) { var q = mapXY(p[0], p[1]); d += (i ? 'L' : 'M') + fx(q[0]) + ',' + fx(q[1]); });
     d += 'Z';
   });
-  land.textContent = '';
-  land.append(svgEl('path', { 'class': 'trland', d: d, 'vector-effect': 'non-scaling-stroke' }));
+  return d;
+}
+function allRings(t) {
+  if (t.land.length) return t.land;
+  var r = []; t.countries.forEach(function (c) { r = r.concat(c.rings); });
+  return r;
+}
+/* 陸地・国境・訪れた国の色付けの層を作る(粗い地図 lo と詳細な地図 hi) */
+function drawLand() {
+  var host = $('trLandHost');
+  if (!host) return;
+  [['lo', world.lo], ['hi', world.hi]].forEach(function (pair) {
+    var t = pair[1];
+    if (!t || $('trLand_' + pair[0])) return;
+    var g = svgEl('g', { id: 'trLand_' + pair[0] });
+    g.append(svgEl('path', { 'class': 'trland', d: ringsD(allRings(t)), 'vector-effect': 'non-scaling-stroke' }));
+    g.append(svgEl('g', { 'class': 'trvis' }));
+    if (t.borders.length) {
+      var d = '';
+      t.borders.forEach(function (pts) { d += linePath(pts); });
+      g.append(svgEl('path', { 'class': 'trborder', d: d, 'vector-effect': 'non-scaling-stroke' }));
+    }
+    host.append(g);
+  });
+  drawVisited();
+  updateLevel();
+}
+/* 表示中の便で訪れた国・地域(地図データの国の数字コード) */
+function visitedNums() {
+  var set = {};
+  visibleLegs().forEach(function (l) {
+    if (!l.hasRoute) return;
+    [l.a, l.b].forEach(function (p) { var c = COUNTRY_OF[p.code]; if (c && ISO_NUM[c]) set[ISO_NUM[c]] = 1; });
+  });
+  return set;
+}
+function drawVisited() {
+  var set = visitedNums();
+  [['lo', world.lo], ['hi', world.hi]].forEach(function (pair) {
+    var t = pair[1], g = $('trLand_' + pair[0]);
+    if (!t || !g) return;
+    var vis = g.querySelector('.trvis');
+    vis.textContent = '';
+    t.countries.forEach(function (c) {
+      if (!set[Number(c.id)]) return;
+      if (!c.d) c.d = ringsD(c.rings);
+      vis.append(svgEl('path', { d: c.d }));
+    });
+  });
+}
+/* 拡大の度合いに応じて、地図の詳しさと緯線・経線の細かさを切り替える */
+function updateLevel() {
+  var w = tr.vb.w, useHi = !!world.hi && (w < HI_W || !world.lo);
+  var lo = $('trLand_lo'), hi = $('trLand_hi');
+  if (lo) lo.style.display = useHi ? 'none' : '';
+  if (hi) hi.style.display = useHi ? '' : 'none';
+  var g30 = $('trGrat30'), g10 = $('trGrat10'), g5 = $('trGrat5');
+  if (g30) g30.style.display = w >= 500 ? '' : 'none';
+  if (g10) g10.style.display = w < 500 && w >= 150 ? '' : 'none';
+  if (g5) g5.style.display = w < 150 ? '' : 'none';
+  if (w < HI_W && !world.hi && world.hiState !== 'fail' && !$('trScrim').hidden) loadHiWorld();
 }
 function applyView() {
   var v = tr.vb;
-  v.w = Math.max(70, Math.min(MAPW, v.w));
+  v.w = Math.max(MIN_W, Math.min(MAPW, v.w));
   v.h = v.w * MAPH / MAPW;
   v.x = Math.max(0, Math.min(MAPW - v.w, v.x));
   v.y = Math.max(0, Math.min(MAPH - v.h, v.y));
   $('trSvg').setAttribute('viewBox', fx(v.x) + ' ' + fx(v.y) + ' ' + fx(v.w) + ' ' + fx(v.h));
+  updateLevel();
   drawPoints();
 }
 function zoomAt(f, vx, vy) {
-  var v = tr.vb, nw = Math.max(70, Math.min(MAPW, v.w * f)), r = nw / v.w;
+  var v = tr.vb, nw = Math.max(MIN_W, Math.min(MAPW, v.w * f)), r = nw / v.w;
   v.x = vx - (vx - v.x) * r; v.y = vy - (vy - v.y) * r; v.w = nw;
   applyView();
 }
@@ -2886,7 +3072,7 @@ function drawPoints() {
     g.append(circle);
     if (showLabels) {
       var t = svgEl('text', { 'class': 'trlbl', x: fx(q[0] + r + 2 * k), y: fx(q[1] + 3.6 * k), 'font-size': (11 * k).toFixed(2), 'stroke-width': (3 * k).toFixed(2) });
-      t.textContent = c;
+      t.textContent = tr.vb.w < 260 ? p.name + ' ' + c : c;
       g.append(t);
     }
   });
@@ -2924,10 +3110,13 @@ function renderMap(refit) {
         if (l.toRaw && !l.b) unk[l.toRaw] = (unk[l.toRaw] || 0) + 1;
       });
       var names = Object.keys(unk);
-      if (names.length) parts.push('空港名を認識できなかった入力: ' + names.slice(0, 8).map(function (k) { return k + '(' + unk[k] + ')'; }).join('、') + (names.length > 8 ? ' ほか' : '') + '。「羽田」「新千歳」「HND」のような空港名か3文字コードにすると表示されます。');
+      if (names.length) parts.push('空港名を認識できなかった入力: ' + names.slice(0, 8).map(function (k) { return k + '(' + unk[k] + ')'; }).join('、') + (names.length > 8 ? ' ほか' : '') + '。「羽田」「新千歳」「HND」のような空港名か3文字コードにするか、「空港を追加・管理」から登録すると表示されます。');
     }
   }
-  if (!world.rings) parts.push('世界地図の海岸線を読み込めなかったため、緯度・経度の線だけで表示しています。初回はインターネット接続が必要です(一度読み込めば端末に保存されます)。');
+  if (world.lo && world.lo.countries.length) parts.push('色付きの国・地域は、表示中の便で訪れた国・地域です。拡大すると、より詳細な地図(国境つき)に切り替わります。');
+  if (world.hiState === 'loading') parts.push('詳細な地図を読み込み中です…');
+  if (world.hiState === 'fail') parts.push('詳細な地図を読み込めなかったため、粗い地図のまま表示しています(インターネット接続を確認してください)。');
+  if (!world.lo) parts.push('世界地図の海岸線を読み込めなかったため、緯度・経度の線だけで表示しています。初回はインターネット接続が必要です(一度読み込めば端末に保存されます)。');
   $('trInfo').textContent = parts.join(' ');
 }
 
@@ -2979,7 +3168,7 @@ function renderStatsTab() {
   rank('空港別(発着回数)', airports.slice(0, 10), function (r) { return apLabel(tr.apAll[r[0]] || AP[r[0]]); });
   var routes = Object.keys(R.byRoute).map(function (k) { return [k, R.byRoute[k].n]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }).slice(0, 10);
   rank('よく乗った区間(往復合計)', routes, function (r) { var o = R.byRoute[r[0]]; return o.a.name + '⇄' + o.b.name + ' ' + fmtInt(o.mi) + 'マイル'; });
-  rank('国・地域別(発着回数)', countries.slice(0, 12), function (r) { return flagOf(r[0]) + ' ' + COUNTRY_NAME[r[0]]; });
+  rank('国・地域別(発着回数)', countries.slice(0, 12), function (r) { return flagOf(r[0]) + ' ' + (COUNTRY_NAME[r[0]] || r[0]); });
 
   title('年ごとの搭乗');
   var yl = mk('div', 'list yrs');
@@ -3006,12 +3195,16 @@ function setTab(t) {
   $('trStats').hidden = t !== 'stats';
   if (t === 'map') { renderMap(true); } else { renderStatsTab(); }
 }
-function openTr() {
+function loadTrData() {
   tr.legs = collectLegs();
   tr.R = calcTravel(tr.legs);
   tr.apAll = {};
   tr.legs.forEach(function (l) { if (l.a) tr.apAll[l.a.code] = l.a; if (l.b) tr.apAll[l.b.code] = l.b; });
   if (tr.year && !tr.R.byYear[tr.year]) tr.year = '';
+}
+function openTr() {
+  if (world.hiState === 'fail') world.hiState = '';
+  loadTrData();
   $('trScrim').hidden = false;
   setTab(tr.tab);
   loadWorld(function (ok) { if (ok && !$('trScrim').hidden) { drawLand(); if (tr.tab === 'map') renderMap(false); } else if (!ok && !$('trScrim').hidden) { renderMap(false); } });
@@ -3080,9 +3273,194 @@ $('trSvg').addEventListener('pointerleave', endPtr);
 $('trSvg').addEventListener('click', function (ev) {
   var c = ev.target.getAttribute && ev.target.getAttribute('data-code');
   if (!c || !tr.ap || !tr.ap[c]) return;
-  $('trInfo').textContent = apLabel(tr.ap[c]) + '(' + COUNTRY_NAME[COUNTRY_OF[c]] + '): 発着 ' + tr.cnt[c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
+  $('trInfo').textContent = apLabel(tr.ap[c]) + '(' + (COUNTRY_NAME[COUNTRY_OF[c]] || '国・地域の指定なし') + '): 発着 ' + tr.cnt[c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
 });
 window.addEventListener('resize', function () { if (!$('trScrim').hidden && tr.tab === 'map') drawPoints(); });
+
+/* ---------- 空港を自分で追加する ---------- */
+var AP_KEY = 'konohi-calendar-airports-v1';
+var TZ_OPTIONS = [[-12], [-11], [-10, 'ハワイ'], [-9.5], [-9, 'アラスカ'], [-8, '米国西海岸(標準時)'], [-7, '米国山岳部'], [-6, '米国中部・メキシコ'], [-5, '米国東部・ペルー'],
+  [-4], [-3.5], [-3, 'ブラジル・アルゼンチン'], [-2], [-1], [0, 'ロンドン(標準時)'], [1, '中欧(標準時)'], [2, '東欧・エジプト・南アフリカ'], [3, 'モスクワ・トルコ'], [3.5], [4, 'ドバイ'],
+  [4.5], [5], [5.5, 'インド'], [5.75, 'ネパール'], [6], [6.5], [7, 'タイ・ベトナム'], [8, '中国・台湾・香港・シンガポール'], [8.75], [9, '日本・韓国'], [9.5], [10, 'オーストラリア東部・グアム'],
+  [10.5], [11], [12, 'ニュージーランド(標準時)'], [12.75], [13], [14]];
+var DST_OPTIONS = [['', 'なし'], ['US', '米国・カナダ'], ['EU', '欧州'], ['AU', 'オーストラリア(シドニー・メルボルン)'], ['NZ', 'ニュージーランド']];
+var apUi = { editing: '', armDel: '' };
+
+function cleanCustomAirport(o) {
+  if (!o || typeof o !== 'object') return null;
+  var code = String(o.code || '').trim().toUpperCase(), name = String(o.name || '').trim().slice(0, 40);
+  var lat = Number(o.lat), lon = Number(o.lon), tz = Number(o.tz);
+  if (!/^[A-Z0-9]{3,4}$/.test(code) || !name) return null;
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  if (!isFinite(tz) || tz < -12 || tz > 14) return null;
+  return {
+    code: code, name: name, lat: lat, lon: lon, tz: tz,
+    dst: ['US', 'EU', 'AU', 'NZ'].indexOf(o.dst) >= 0 ? o.dst : '',
+    cc: /^[A-Z]{2}$/.test(String(o.cc || '')) ? o.cc : '',
+    cn: String(o.cn || '').trim().slice(0, 30),
+    aliases: (Array.isArray(o.aliases) ? o.aliases : []).map(function (x) { return String(x).trim().slice(0, 40); }).filter(Boolean).slice(0, 8)
+  };
+}
+function loadCustomAirports() {
+  try {
+    var a = JSON.parse(localStorage.getItem(AP_KEY) || '[]');
+    return Array.isArray(a) ? a.map(cleanCustomAirport).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+function saveCustomAirports() { try { localStorage.setItem(AP_KEY, JSON.stringify(CUSTOM_APS)); } catch (e) {} }
+function rebuildAirportData() { buildAirports(); rebuildCountries(); }
+
+/* 「35.5128, 134.7872」「35.5128N 134.7872E」「35°30'46"N 134°47'14"E」「北緯35度30分46秒 東経134度47分14秒」を読み取る */
+function parseCoord(txt) {
+  var t = String(txt || '').trim();
+  if (!t) return null;
+  t = t.replace(/[，、;；]/g, ',').replace(/[′’‘]/g, "'").replace(/[″”“]/g, '"').replace(/[°度゜]/g, '°').replace(/分/g, "'").replace(/秒/g, '"')
+       .replace(/北緯/g, 'N').replace(/南緯/g, 'S').replace(/東経/g, 'E').replace(/西経/g, 'W');
+  var parts = [], m, re;
+  if (t.indexOf('°') >= 0) {
+    re = /([NSEW])?\s*(\d+(?:\.\d+)?)\s*°\s*(?:(\d+(?:\.\d+)?)\s*')?\s*(?:(\d+(?:\.\d+)?)\s*")?\s*([NSEW])?/gi;
+    while ((m = re.exec(t)) !== null) parts.push({ v: Number(m[2]) + Number(m[3] || 0) / 60 + Number(m[4] || 0) / 3600, dir: (m[1] || m[5] || '').toUpperCase() });
+  } else {
+    re = /([NSEW])?\s*(-?\d+(?:\.\d+)?)\s*([NSEW])?/gi;
+    while ((m = re.exec(t)) !== null) parts.push({ v: Number(m[2]), dir: (m[1] || m[3] || '').toUpperCase() });
+  }
+  if (parts.length !== 2) return null;
+  var lat, lon;
+  function sgn(p) { return /[SW]/.test(p.dir) ? -Math.abs(p.v) : p.v; }
+  if (/[NS]/.test(parts[0].dir) || /[EW]/.test(parts[1].dir)) { lat = sgn(parts[0]); lon = sgn(parts[1]); }
+  else if (/[EW]/.test(parts[0].dir) || /[NS]/.test(parts[1].dir)) { lon = sgn(parts[0]); lat = sgn(parts[1]); }
+  else { lat = parts[0].v; lon = parts[1].v; if (Math.abs(lat) > 90 && Math.abs(lon) <= 90) { var x = lat; lat = lon; lon = x; } }
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat: lat, lon: lon };
+}
+function tzText(v) {
+  var a = Math.abs(v), h = Math.floor(a), mi = Math.round((a - h) * 60);
+  return 'UTC' + (v < 0 ? '−' : '+') + h + ':' + (mi < 10 ? '0' : '') + mi;
+}
+function apMsg(t, kind) { var m = $('apMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+function buildApSelects() {
+  var tz = $('apTz'), dst = $('apDst'), cc = $('apCountry');
+  tz.textContent = ''; dst.textContent = ''; cc.textContent = '';
+  TZ_OPTIONS.forEach(function (o) {
+    var op = document.createElement('option'); op.value = String(o[0]); op.textContent = tzText(o[0]) + (o[1] ? '(' + o[1] + ')' : '');
+    tz.append(op);
+  });
+  DST_OPTIONS.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; dst.append(op); });
+  var first = document.createElement('option'); first.value = ''; first.textContent = '指定しない(国・地域の集計に含めない)'; cc.append(first);
+  Object.keys(COUNTRY_SRC).concat(['JP']).sort(function (a, b) { return a === 'JP' ? -1 : b === 'JP' ? 1 : COUNTRY_NAME[a] < COUNTRY_NAME[b] ? -1 : 1; }).forEach(function (iso) {
+    var op = document.createElement('option'); op.value = iso; op.textContent = flagOf(iso) + ' ' + COUNTRY_NAME[iso]; cc.append(op);
+  });
+  var other = document.createElement('option'); other.value = '__other'; other.textContent = 'その他(名前を入力)'; cc.append(other);
+}
+function resetApForm(prefill) {
+  apUi.editing = ''; apUi.armDel = '';
+  $('apName').value = prefill || ''; $('apCoord').value = ''; $('apCode').value = ''; $('apAlias').value = '';
+  $('apTz').value = '9'; $('apDst').value = ''; $('apCountry').value = 'JP'; $('apCountryOther').value = ''; $('apCountryOther').hidden = true;
+  $('apFormTitle').textContent = '新しい空港を追加'; $('apSave').textContent = '追加'; $('apCancel').hidden = true;
+}
+function renderApList() {
+  var box = $('apList'); box.textContent = '';
+  if (!CUSTOM_APS.length) {
+    var em = document.createElement('div'); em.className = 'strow'; em.textContent = 'まだ追加した空港はありません。'; box.append(em); return;
+  }
+  CUSTOM_APS.forEach(function (c) {
+    var row = document.createElement('div'); row.className = 'aprow2';
+    var t = document.createElement('div'); t.className = 'aptxt';
+    var n = document.createElement('div'); n.className = 'apn'; n.textContent = c.name + ' ' + c.code;
+    var d = document.createElement('div'); d.className = 'apd';
+    var builtin = AIRPORT_SRC.some(function (l) { return l.split(',')[0] === c.code; });
+    var cname = c.cc && COUNTRY_NAME[c.cc] ? COUNTRY_NAME[c.cc] : (c.cn || '');
+    d.textContent = c.lat.toFixed(4) + ', ' + c.lon.toFixed(4) + ' ・ ' + tzText(c.tz) + (c.dst ? '+夏時間' : '') + (cname ? ' ・ ' + cname : '') + (builtin ? ' ・ 内蔵の空港を上書き' : '');
+    t.append(n, d);
+    var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'textbtn'; ed.textContent = '編集';
+    ed.addEventListener('click', function () { editAp(c.code); });
+    var del = document.createElement('button'); del.type = 'button'; del.className = 'textbtn danger';
+    del.textContent = apUi.armDel === c.code ? '本当に削除' : '削除';
+    del.addEventListener('click', function () {
+      if (apUi.armDel !== c.code) { apUi.armDel = c.code; renderApList(); return; }
+      apUi.armDel = '';
+      CUSTOM_APS = CUSTOM_APS.filter(function (x) { return x.code !== c.code; });
+      saveCustomAirports(); rebuildAirportData();
+      if (apUi.editing === c.code) resetApForm();
+      renderApList(); refreshAfterAirportChange();
+      apMsg('「' + c.name + '」を削除しました。' + (builtin ? '内蔵の空港のデータに戻りました。' : ''));
+    });
+    row.append(t, ed, del); box.append(row);
+  });
+}
+function editAp(code) {
+  var c = CUSTOM_APS.filter(function (x) { return x.code === code; })[0];
+  if (!c) return;
+  apUi.editing = code; apUi.armDel = '';
+  $('apName').value = c.name; $('apCoord').value = c.lat + ', ' + c.lon; $('apCode').value = c.code; $('apAlias').value = c.aliases.join(', ');
+  $('apTz').value = String(c.tz); $('apDst').value = c.dst;
+  if (c.cc && COUNTRY_NAME[c.cc]) { $('apCountry').value = c.cc; $('apCountryOther').hidden = true; }
+  else if (c.cn) { $('apCountry').value = '__other'; $('apCountryOther').value = c.cn; $('apCountryOther').hidden = false; }
+  else { $('apCountry').value = ''; $('apCountryOther').hidden = true; }
+  $('apFormTitle').textContent = '空港を編集'; $('apSave').textContent = '更新'; $('apCancel').hidden = false;
+  renderApList(); apMsg('');
+  $('apName').focus({ preventScroll: false });
+}
+function saveAp() {
+  var name = $('apName').value.trim(), codeIn = $('apCode').value.trim().toUpperCase(), co = parseCoord($('apCoord').value);
+  if (!name) { apMsg('空港名を入力してください。', 'err'); return; }
+  if (!co) { apMsg('緯度・経度を「35.5128, 134.7872」の形で入力してください(Googleマップで場所を長押しして出る座標を、そのまま貼り付けられます)。', 'err'); return; }
+  if (codeIn && !/^[A-Z0-9]{3,4}$/.test(codeIn)) { apMsg('コードは英数字の3〜4文字で入力してください(空欄なら自動で付けます)。', 'err'); return; }
+  var cv = $('apCountry').value, cc = '', cn = '';
+  if (cv === '__other') { cn = $('apCountryOther').value.trim(); if (!cn) { apMsg('国・地域の名前を入力してください。', 'err'); return; } }
+  else if (cv) cc = cv;
+  var code = codeIn;
+  function usedByOther(c) { return CUSTOM_APS.some(function (x) { return x.code === c && x.code !== apUi.editing; }); }
+  if (code && usedByOther(code)) { apMsg('コード「' + code + '」は、追加済みの別の空港で使われています。', 'err'); return; }
+  if (!code) { var i = 1; do { code = 'U' + ('00' + i++).slice(-3); } while (usedByOther(code) || (AP[code] && code !== apUi.editing)); }
+  var rec = cleanCustomAirport({ code: code, name: name, lat: co.lat, lon: co.lon, tz: Number($('apTz').value), dst: $('apDst').value, cc: cc, cn: cn,
+    aliases: $('apAlias').value.split(/[,、，\n]/) });
+  if (!rec) { apMsg('入力内容を確認してください。', 'err'); return; }
+  var builtin = !!AIRPORT_SRC.filter(function (l) { return l.split(',')[0] === code; }).length && !apUi.editing;
+  if (apUi.editing) CUSTOM_APS = CUSTOM_APS.map(function (x) { return x.code === apUi.editing ? rec : x; });
+  else CUSTOM_APS.push(rec);
+  saveCustomAirports(); rebuildAirportData();
+  var wasEditing = !!apUi.editing;
+  resetApForm(); renderApList(); refreshAfterAirportChange();
+  apMsg('「' + rec.name + '」(' + rec.code + ')を' + (wasEditing ? '更新' : '追加') + 'しました。' + (builtin ? '内蔵の同じコードの空港は、この内容で置き換わります。' : '')
+        + ' この名前(または別名・コード)で入力した搭乗便が、地図や集計に反映されます。');
+}
+function refreshAfterAirportChange() {
+  renderStats();
+  if (!$('trScrim').hidden) {
+    loadTrData();
+    if (tr.tab === 'map') renderMap(false); else renderStatsTab();
+  }
+}
+function openAp(prefill) {
+  $('apScrim').hidden = false;
+  resetApForm(prefill); apMsg(''); renderApList();
+  setTimeout(function () { $('apName').focus({ preventScroll: true }); }, 0);
+}
+function closeAp() { $('apScrim').hidden = true; }
+
+CUSTOM_APS = loadCustomAirports();
+rebuildAirportData();
+buildApSelects();
+resetApForm();
+$('apOpen').addEventListener('click', function () { openAp(''); });
+$('apOpenMap').addEventListener('click', function () {
+  var first = '';
+  visibleLegs().forEach(function (l) { if (!first) { if (l.fromRaw && !l.a) first = l.fromRaw; else if (l.toRaw && !l.b) first = l.toRaw; } });
+  openAp(first);
+});
+$('apClose').addEventListener('click', closeAp);
+$('apScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('apScrim')) closeAp(); });
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && !$('apScrim').hidden) { closeAp(); ev.stopImmediatePropagation(); }
+}, true);
+$('apSave').addEventListener('click', saveAp);
+$('apCancel').addEventListener('click', function () { resetApForm(); renderApList(); apMsg(''); });
+$('apCountry').addEventListener('change', function () { $('apCountryOther').hidden = this.value !== '__other'; });
+['apName', 'apCoord', 'apCode', 'apAlias', 'apCountryOther'].forEach(function (id) {
+  $(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !(ev.isComposing || ev.keyCode === 229)) { ev.preventDefault(); saveAp(); } });
+});
 
 /* ---------- 起動 ---------- */
 function buildDow() {
