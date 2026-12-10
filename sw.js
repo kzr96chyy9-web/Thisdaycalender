@@ -1,5 +1,5 @@
 /* この日カレンダー: オフライン用キャッシュ。アプリの内容を更新したときは CACHE の番号を上げてください。 */
-var CACHE = 'konohi-calendar-v9';
+var CACHE = 'konohi-calendar-v11';
 var ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {

@@ -348,9 +348,9 @@ button.row:hover { background: var(--fill); }
 .trmap { position: relative; border-radius: 14px; overflow: hidden; background: #0d1b2a; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
 .trmap svg { display: block; width: 100%; height: auto; }
 .trocean { fill: #0d1b2a; }
-.trland { fill: #1f3a56; stroke: #3a5f86; stroke-width: .6; }
+.trland { fill: #1f3a56; stroke: #1f3a56; stroke-width: .8; stroke-linejoin: round; }
 .trgrat { fill: none; stroke: #ffffff; stroke-width: .5; opacity: .08; }
-.trvis path { fill: #2f6f9f; stroke: none; }
+.trvis path { fill: #2f6f9f; stroke: #2f6f9f; stroke-width: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .trborder { fill: none; stroke: #6d93b8; stroke-width: .5; opacity: .85; }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
 .trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
@@ -2792,10 +2792,28 @@ function topoParse(topo) {
     });
   });
   function arcPts(i) { return i >= 0 ? arcs[i] : arcs[~i].slice().reverse(); }
+  /* 地図データ(world-atlas)は、日付変更線をまたぐ陸地(ユーラシア東端・フィジーなど)を分割せずに持っている。
+     そのまま平面に描くと、経度が175°→-175°に飛ぶ所で世界を横切る帯になるので、経度をつなげて連続した輪郭にする。
+     輪郭が元の位置に戻って閉じるものだけを対象にする(南極のように極の点で閉じている輪郭は、そのまま使う) */
+  function unwrapRing(pts) {
+    var out = [], off = 0, prev = null, crossed = false;
+    pts.forEach(function (p) {
+      var lon = p[0];
+      if (prev !== null) {
+        var d = lon - prev;
+        if (d > 180) { off -= 360; crossed = true; } else if (d < -180) { off += 360; crossed = true; }
+      }
+      prev = lon;
+      out.push([lon + off, p[1]]);
+    });
+    if (!crossed || off !== 0) return pts;
+    out.cross = true;
+    return out;
+  }
   function ring(idx) {
     var pts = [];
     idx.forEach(function (i) { var a = arcPts(i); pts = pts.concat(pts.length ? a.slice(1) : a); });
-    return pts;
+    return unwrapRing(pts);
   }
   /* 図形g(Polygon / MultiPolygon / GeometryCollection)の輪郭ごとに fn(弧の番号の並び) を呼ぶ */
   function walk(g, fn) {
@@ -2869,13 +2887,14 @@ function loadHiWorld() {
   });
 }
 
-function projNE(lon, lat) {
-  var l = lon * Math.PI / 180, p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
-  return [l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4))),
-          p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))];
+/* 横にくり返しつなげられるよう、経線が垂直な円筒図法(ミラー図法)を使う。表示する緯度は北緯84°〜南緯60° */
+var LAT_TOP = 84, LAT_BOTTOM = -60;
+function millerY(latDeg) {
+  var p = Math.max(-89.9, Math.min(89.9, latDeg)) * Math.PI / 180;
+  return 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * p));
 }
-var MAPW = 1000, MAPS = (MAPW / 2) / projNE(180, 0)[0], MAPH = Math.round(2 * projNE(0, 90)[1] * MAPS);
-function mapXY(lon, lat) { var q = projNE(lon, lat); return [MAPW / 2 + q[0] * MAPS, MAPH / 2 - q[1] * MAPS]; }
+var MAPW = 1000, MAPS = MAPW / (2 * Math.PI), MAPH = Math.round((millerY(LAT_TOP) - millerY(LAT_BOTTOM)) * MAPS);
+function mapXY(lon, lat) { return [MAPW * (lon + 180) / 360, (millerY(LAT_TOP) - millerY(lat)) * MAPS]; }
 function fx(n) { return Math.round(n * 10) / 10; }
 function gcPoints(a, b) {
   var r = Math.PI / 180, la1 = a.lat * r, lo1 = a.lon * r, la2 = b.lat * r, lo2 = b.lon * r;
@@ -2891,12 +2910,19 @@ function gcPoints(a, b) {
   }
   return out;
 }
-function linePath(pts) {
-  var d = '', prev = null;
+/* pts: [[経度, 緯度], ...]。dx: 横にずらす量。unwrap: 日付変更線をまたぐとき、線を分けずに経度をつなげて続ける(航路用) */
+function linePath(pts, dx, unwrap) {
+  var d = '', prev = null, off = 0;
   pts.forEach(function (p) {
-    var q = mapXY(p[0], p[1]);
-    d += (prev === null || Math.abs(p[0] - prev) > 180 ? 'M' : 'L') + fx(q[0]) + ',' + fx(q[1]);
-    prev = p[0];
+    var lon = p[0];
+    if (unwrap && prev !== null) {
+      var dd = lon - prev;
+      if (dd > 180) off -= 360; else if (dd < -180) off += 360;
+    }
+    var q = mapXY(unwrap ? lon + off : lon, p[1]);
+    var jump = !unwrap && prev !== null && Math.abs(lon - prev) > 180;
+    d += (prev === null || jump ? 'M' : 'L') + fx(q[0] + (dx || 0)) + ',' + fx(q[1]);
+    prev = lon;
   });
   return d;
 }
@@ -2913,18 +2939,20 @@ var tr = { tab: 'map', year: '', colorBy: 'year', legs: [], R: null, vb: { x: 0,
 function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
 function yearColor(y) { return ROUTE_COLORS[Math.max(0, trYears().indexOf(y)) % ROUTE_COLORS.length]; }
 
+/* 世界を横に2枚つなげた範囲(0〜2000)に描く。表示位置は常に 0〜1000 の範囲に戻すので、どこまで動かしてもつながって見える */
+var COPIES = [0, MAPW];
 function gratD(step) {
-  var g = '', i, p, m;
-  for (var lo = -180 + step; lo < 180; lo += step) { m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m); }
-  for (var la = -90 + step; la < 90; la += step) { m = []; for (i = -180; i <= 180; i += 5) m.push([i, la]); g += linePath(m); }
+  var g = '', i, m;
+  COPIES.forEach(function (dx) {
+    for (var lo = -180; lo <= 180; lo += step) { m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m, dx); }
+    for (var la = -90 + step; la < 90; la += step) { m = []; for (i = -180; i <= 180; i += 5) m.push([i, la]); g += linePath(m, dx); }
+  });
   return g;
 }
 function buildBase() {
   var svg = $('trSvg');
   svg.textContent = '';
-  var left = [], right = [], i;
-  for (i = -90; i <= 90; i += 5) { left.push([-180, i]); right.unshift([180, i]); }
-  svg.append(svgEl('path', { 'class': 'trocean', d: linePath(left.concat(right)) + 'Z' }));
+  svg.append(svgEl('path', { 'class': 'trocean', d: 'M0,0H' + (2 * MAPW) + 'V' + MAPH + 'H0Z' }));
   [30, 10, 5].forEach(function (st) { svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' + st, d: gratD(st), 'vector-effect': 'non-scaling-stroke' })); });
   svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
   tr.baseBuilt = true;
@@ -2932,8 +2960,10 @@ function buildBase() {
 function ringsD(rings) {
   var d = '';
   rings.forEach(function (ring) {
-    ring.forEach(function (p, i) { var q = mapXY(p[0], p[1]); d += (i ? 'L' : 'M') + fx(q[0]) + ',' + fx(q[1]); });
-    d += 'Z';
+    (ring.cross ? [-MAPW, 0, MAPW] : COPIES).forEach(function (dx) {
+      ring.forEach(function (p, i) { var q = mapXY(p[0], p[1]); d += (i ? 'L' : 'M') + fx(q[0] + dx) + ',' + fx(q[1]); });
+      d += 'Z';
+    });
   });
   return d;
 }
@@ -2954,7 +2984,7 @@ function drawLand() {
     g.append(svgEl('g', { 'class': 'trvis' }));
     if (t.borders.length) {
       var d = '';
-      t.borders.forEach(function (pts) { d += linePath(pts); });
+      t.borders.forEach(function (pts) { COPIES.forEach(function (dx) { d += linePath(pts, dx); }); });
       g.append(svgEl('path', { 'class': 'trborder', d: d, 'vector-effect': 'non-scaling-stroke' }));
     }
     host.append(g);
@@ -3001,7 +3031,7 @@ function applyView() {
   var v = tr.vb;
   v.w = Math.max(MIN_W, Math.min(MAPW, v.w));
   v.h = v.w * MAPH / MAPW;
-  v.x = Math.max(0, Math.min(MAPW - v.w, v.x));
+  v.x = ((v.x % MAPW) + MAPW) % MAPW;          /* 横は端でつなぎ直す(何周でも動かせる) */
   v.y = Math.max(0, Math.min(MAPH - v.h, v.y));
   $('trSvg').setAttribute('viewBox', fx(v.x) + ' ' + fx(v.y) + ' ' + fx(v.w) + ' ' + fx(v.h));
   updateLevel();
@@ -3018,15 +3048,24 @@ function clientToView(cx, cy) {
 }
 function fitView() {
   var pts = [];
-  visibleLegs().forEach(function (l) { if (l.hasRoute) { pts.push(mapXY(l.a.lon, l.a.lat)); pts.push(mapXY(l.b.lon, l.b.lat)); } });
+  visibleLegs().forEach(function (l) { if (l.hasRoute) { pts.push([l.a.lon, l.a.lat]); pts.push([l.b.lon, l.b.lat]); } });
   var v = tr.vb;
   if (!pts.length) { v.x = 0; v.y = 0; v.w = MAPW; applyView(); return; }
-  var x0 = Math.min.apply(null, pts.map(function (p) { return p[0]; })), x1 = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
-  var y0 = Math.min.apply(null, pts.map(function (p) { return p[1]; })), y1 = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
-  var w = Math.max((x1 - x0) * 1.25, (y1 - y0) * 1.25 * MAPW / MAPH, 160);
+  /* 経度を0〜360にそろえて並べ、いちばん広い空きを探す。その反対側が、収めたい範囲 */
+  var lons = pts.map(function (p) { return ((p[0] % 360) + 360) % 360; }).sort(function (a, b) { return a - b; });
+  var gap = -1, from = 0, i;
+  for (i = 0; i < lons.length; i++) {
+    var nxt = i + 1 < lons.length ? lons[i + 1] : lons[0] + 360, g = nxt - lons[i];
+    if (g > gap) { gap = g; from = nxt; }
+  }
+  var spanDeg = 360 - gap, midLon = (from + spanDeg / 2) % 360;
+  if (midLon >= 180) midLon -= 360;
+  var ys = pts.map(function (p) { return mapXY(p[0], p[1])[1]; });
+  var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  var w = Math.max(spanDeg / 360 * MAPW * 1.25, (y1 - y0) * 1.25 * MAPW / MAPH, 160);
   if (w > MAPW * 0.8) w = MAPW;
   v.w = w; v.h = w * MAPH / MAPW;
-  v.x = (x0 + x1) / 2 - v.w / 2; v.y = (y0 + y1) / 2 - v.h / 2;
+  v.x = mapXY(midLon, 0)[0] - v.w / 2; v.y = (y0 + y1) / 2 - v.h / 2;
   applyView();
 }
 function visibleLegs() { return tr.year ? tr.legs.filter(function (l) { return l.y === tr.year; }) : tr.legs; }
@@ -3051,7 +3090,9 @@ function drawArcs() {
   });
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
-    g.append(svgEl('path', { 'class': 'trarc', d: linePath(gcPoints(o.a, o.b)), stroke: byRoute ? rc[o.pk] : yearColor(o.y),
+    var pts = gcPoints(o.a, o.b), d = '';
+    [-MAPW, 0, MAPW].forEach(function (dx) { d += linePath(pts, dx, true); });
+    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byRoute ? rc[o.pk] : yearColor(o.y),
       'stroke-width': Math.min(4.5, 1.5 + 0.8 * Math.log(o.n) / Math.log(2)), 'vector-effect': 'non-scaling-stroke' }));
   });
 }
@@ -3068,13 +3109,15 @@ function drawPoints() {
   var codes = Object.keys(cnt), showLabels = tr.labels || codes.length <= 10 || tr.vb.w < 420;
   codes.sort(function (a, b) { return cnt[a] - cnt[b]; }).forEach(function (c) {
     var p = ap[c], q = mapXY(p.lon, p.lat), r = (3.2 + Math.min(4, Math.sqrt(cnt[c]) * 0.9)) * k;
-    var circle = svgEl('circle', { 'class': 'trpt', cx: fx(q[0]), cy: fx(q[1]), r: r.toFixed(2), 'data-code': c, 'stroke-width': (1.2 * k).toFixed(2) });
-    g.append(circle);
-    if (showLabels) {
-      var t = svgEl('text', { 'class': 'trlbl', x: fx(q[0] + r + 2 * k), y: fx(q[1] + 3.6 * k), 'font-size': (11 * k).toFixed(2), 'stroke-width': (3 * k).toFixed(2) });
-      t.textContent = tr.vb.w < 260 ? p.name + ' ' + c : c;
-      g.append(t);
-    }
+    COPIES.forEach(function (dx) {
+      var X = q[0] + dx;
+      g.append(svgEl('circle', { 'class': 'trpt', cx: fx(X), cy: fx(q[1]), r: r.toFixed(2), 'data-code': c, 'stroke-width': (1.2 * k).toFixed(2) }));
+      if (showLabels) {
+        var t = svgEl('text', { 'class': 'trlbl', x: fx(X + r + 2 * k), y: fx(q[1] + 3.6 * k), 'font-size': (11 * k).toFixed(2), 'stroke-width': (3 * k).toFixed(2) });
+        t.textContent = tr.vb.w < 260 ? p.name + ' ' + c : c;
+        g.append(t);
+      }
+    });
   });
   tr.cnt = cnt; tr.ap = ap;
 }
