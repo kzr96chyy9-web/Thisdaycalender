@@ -348,10 +348,10 @@ button.row:hover { background: var(--fill); }
 .trmap { position: relative; border-radius: 14px; overflow: hidden; background: #0d1b2a; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
 .trmap svg { display: block; width: 100%; height: auto; }
 .trocean { fill: #0d1b2a; }
-.trland { fill: #1f3a56; stroke: #1f3a56; stroke-width: .8; stroke-linejoin: round; }
-.trgrat { fill: none; stroke: #ffffff; stroke-width: .5; opacity: .08; }
-.trvis path { fill: #2f6f9f; stroke: #2f6f9f; stroke-width: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.trborder { fill: none; stroke: #6d93b8; stroke-width: .5; opacity: .85; }
+.trland { fill: #1f3a56; stroke: #1f3a56; stroke-linejoin: round; }
+.trgrat { fill: none; stroke: #ffffff; opacity: .08; }
+.trvis path { fill: #2f6f9f; stroke: #2f6f9f; stroke-linejoin: round; }
+.trborder { fill: none; stroke: #6d93b8; opacity: .85; }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
 .trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
 .trlbl { fill: #ffffff; stroke: #0d1b2a; paint-order: stroke; font-weight: 600; pointer-events: none; }
@@ -2810,6 +2810,16 @@ function topoParse(topo) {
     out.cross = true;
     return out;
   }
+  function unwrapLine(pts) {
+    var out = [], off = 0, prev = null;
+    pts.forEach(function (p) {
+      var lon = p[0];
+      if (prev !== null) { var d = lon - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; }
+      prev = lon;
+      out.push([lon + off, p[1]]);
+    });
+    return out;
+  }
   function ring(idx) {
     var pts = [];
     idx.forEach(function (i) { var a = arcPts(i); pts = pts.concat(pts.length ? a.slice(1) : a); });
@@ -2833,7 +2843,7 @@ function topoParse(topo) {
       });
       out.countries.push({ id: id, name: (g.properties && g.properties.name) || '', rings: rings, d: '' });
     });
-    Object.keys(use).forEach(function (n) { if (Object.keys(use[n]).length >= 2 && arcs[+n]) out.borders.push(arcs[+n]); });
+    Object.keys(use).forEach(function (n) { if (Object.keys(use[n]).length >= 2 && arcs[+n]) out.borders.push(unwrapLine(arcs[+n])); });
   }
   if (obj.land) walk(obj.land, function (idx) { out.land.push(ring(idx)); });
   if (!out.land.length && !out.countries.length) Object.keys(obj).forEach(function (k) { walk(obj[k], function (idx) { out.land.push(ring(idx)); }); });
@@ -2895,7 +2905,7 @@ function millerY(latDeg) {
 }
 var MAPW = 1000, MAPS = MAPW / (2 * Math.PI), MAPH = Math.round((millerY(LAT_TOP) - millerY(LAT_BOTTOM)) * MAPS);
 function mapXY(lon, lat) { return [MAPW * (lon + 180) / 360, (millerY(LAT_TOP) - millerY(lat)) * MAPS]; }
-function fx(n) { return Math.round(n * 10) / 10; }
+function fx(n) { return Math.round(n * 100) / 100; }
 function gcPoints(a, b) {
   var r = Math.PI / 180, la1 = a.lat * r, lo1 = a.lon * r, la2 = b.lat * r, lo2 = b.lon * r;
   var v1 = [Math.cos(la1) * Math.cos(lo1), Math.cos(la1) * Math.sin(lo1), Math.sin(la1)];
@@ -2940,39 +2950,111 @@ function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
 function yearColor(y) { return ROUTE_COLORS[Math.max(0, trYears().indexOf(y)) % ROUTE_COLORS.length]; }
 
 /* 世界を横に2枚つなげた範囲(0〜2000)に描く。表示位置は常に 0〜1000 の範囲に戻すので、どこまで動かしてもつながって見える */
-var COPIES = [0, MAPW];
-function gratD(step) {
-  var g = '', i, m;
-  COPIES.forEach(function (dx) {
-    for (var lo = -180; lo <= 180; lo += step) { m = []; for (i = -90; i <= 90; i += 5) m.push([lo, i]); g += linePath(m, dx); }
-    for (var la = -90 + step; la < 90; la += step) { m = []; for (i = -180; i <= 180; i += 5) m.push([i, la]); g += linePath(m, dx); }
+/* ---- 描画を軽くする工夫 ----
+   世界全体を1本の巨大な図形として描くと、拡大してスクロールするたびに全体を描き直すので重くなる。
+   そこで、いま見えている範囲と、その上下左右に「表示範囲と同じ幅・高さ」の余白を足した範囲に入る部分だけの図形を作り、
+   余白を使い切るか、拡大率が大きく変わったときだけ作り直す。(ドラッグ中は、画面の更新を1コマに1回にまとめる) */
+var clip = { ok: false, x0: 0, x1: 0, y0: 0, y1: 0, w: 0, k: 1, hi: false };
+var PT_COPIES = [-MAPW, 0, MAPW, 2 * MAPW], ARC_COPIES = [-2 * MAPW, -MAPW, 0, MAPW, 2 * MAPW];
+function digitsFor(k) { return k < 0.04 ? 3 : (k < 0.4 ? 2 : 1); }
+/* 輪郭・線の座標を地図上の位置に変換して覚えておく(Float32Array)。ついでに外接する四角形(bb)も求める */
+function ensureProjected(a) {
+  if (a.P) return a;
+  var n = a.length, P = new Float32Array(n * 2), mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+  for (var i = 0; i < n; i++) {
+    var q = mapXY(a[i][0], a[i][1]);
+    P[2 * i] = q[0]; P[2 * i + 1] = q[1];
+    if (q[0] < mnx) mnx = q[0]; if (q[0] > mxx) mxx = q[0];
+    if (q[1] < mny) mny = q[1]; if (q[1] > mxy) mxy = q[1];
+  }
+  a.P = P; a.bb = [mnx, mny, mxx, mxy];
+  return a;
+}
+/* 画面で0.6px未満しか離れていない点は省く(細かすぎる点は、描いても見えない) */
+function thin(P, dx, eps) {
+  var n = P.length / 2, out = [], e2 = eps * eps, lx = 0, ly = 0;
+  for (var i = 0; i < n; i++) {
+    var x = P[2 * i] + dx, y = P[2 * i + 1];
+    if (i === 0 || i === n - 1 || (x - lx) * (x - lx) + (y - ly) * (y - ly) >= e2) { out.push([x, y]); lx = x; ly = y; }
+  }
+  return out;
+}
+function clipEdge(pts, axis, bound, keepGE) {
+  var n = pts.length, out = [];
+  if (!n) return out;
+  var prev = pts[n - 1], pin = keepGE ? prev[axis] >= bound : prev[axis] <= bound;
+  for (var i = 0; i < n; i++) {
+    var cur = pts[i], cin = keepGE ? cur[axis] >= bound : cur[axis] <= bound;
+    if (cin !== pin) {
+      var t = (bound - prev[axis]) / (cur[axis] - prev[axis]);
+      out.push(axis === 0 ? [bound, prev[1] + t * (cur[1] - prev[1])] : [prev[0] + t * (cur[0] - prev[0]), bound]);
+    }
+    if (cin) out.push(cur);
+    prev = cur; pin = cin;
+  }
+  return out;
+}
+function clipRect(pts, b) {
+  var o = clipEdge(pts, 0, b.x0, true);
+  o = clipEdge(o, 0, b.x1, false);
+  o = clipEdge(o, 1, b.y0, true);
+  return clipEdge(o, 1, b.y1, false);
+}
+function ringPath(ring, dx, box, eps, dg) {
+  var bb = ring.bb, minx = bb[0] + dx, maxx = bb[2] + dx;
+  if (maxx < box.x0 || minx > box.x1 || bb[3] < box.y0 || bb[1] > box.y1) return '';
+  if (maxx - minx < eps && bb[3] - bb[1] < eps) return '';
+  var pts = thin(ring.P, dx, eps);
+  if (!(minx >= box.x0 && maxx <= box.x1 && bb[1] >= box.y0 && bb[3] <= box.y1)) pts = clipRect(pts, box);
+  if (pts.length < 3) return '';
+  var d = '';
+  for (var i = 0; i < pts.length; i++) d += (i ? 'L' : 'M') + pts[i][0].toFixed(dg) + ',' + pts[i][1].toFixed(dg);
+  return d + 'Z';
+}
+/* 横にくり返される世界のうち、範囲に入るコピーすべてについて輪郭を描く */
+function ringsPath(rings, box, eps, dg) {
+  var d = '';
+  rings.forEach(function (ring) {
+    ensureProjected(ring);
+    var k0 = Math.ceil((box.x0 - ring.bb[2]) / MAPW), k1 = Math.floor((box.x1 - ring.bb[0]) / MAPW);
+    for (var kk = k0; kk <= k1; kk++) d += ringPath(ring, kk * MAPW, box, eps, dg);
   });
-  return g;
+  return d;
+}
+function linesPath(lines, box, eps, dg) {
+  var d = '';
+  lines.forEach(function (pl) {
+    ensureProjected(pl);
+    if (pl.bb[3] < box.y0 || pl.bb[1] > box.y1) return;
+    var k0 = Math.ceil((box.x0 - pl.bb[2]) / MAPW), k1 = Math.floor((box.x1 - pl.bb[0]) / MAPW);
+    for (var kk = k0; kk <= k1; kk++) {
+      var pts = thin(pl.P, kk * MAPW, eps);
+      for (var i = 0; i < pts.length && pts.length > 1; i++) d += (i ? 'L' : 'M') + pts[i][0].toFixed(dg) + ',' + pts[i][1].toFixed(dg);
+    }
+  });
+  return d;
+}
+/* 緯線・経線(円筒図法なので直線)。範囲に入る分だけ */
+function gratPath(box, step) {
+  var d = '', lo, la, lon0 = box.x0 / MAPW * 360 - 180, lon1 = box.x1 / MAPW * 360 - 180;
+  for (lo = Math.ceil(lon0 / step) * step; lo <= lon1; lo += step) d += 'M' + mapXY(lo, 0)[0].toFixed(2) + ',' + box.y0.toFixed(1) + 'V' + box.y1.toFixed(1);
+  for (la = Math.ceil(LAT_BOTTOM / step) * step; la <= LAT_TOP; la += step) d += 'M' + box.x0.toFixed(1) + ',' + mapXY(0, la)[1].toFixed(2) + 'H' + box.x1.toFixed(1);
+  return d;
 }
 function buildBase() {
   var svg = $('trSvg');
   svg.textContent = '';
-  svg.append(svgEl('path', { 'class': 'trocean', d: 'M0,0H' + (2 * MAPW) + 'V' + MAPH + 'H0Z' }));
-  [30, 10, 5].forEach(function (st) { svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' + st, d: gratD(st), 'vector-effect': 'non-scaling-stroke' })); });
+  svg.append(svgEl('path', { 'class': 'trocean', d: 'M-3000,-3000H6000V' + (MAPH + 3000) + 'H-3000Z' }));
+  svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' }));
   svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
   tr.baseBuilt = true;
-}
-function ringsD(rings) {
-  var d = '';
-  rings.forEach(function (ring) {
-    (ring.cross ? [-MAPW, 0, MAPW] : COPIES).forEach(function (dx) {
-      ring.forEach(function (p, i) { var q = mapXY(p[0], p[1]); d += (i ? 'L' : 'M') + fx(q[0] + dx) + ',' + fx(q[1]); });
-      d += 'Z';
-    });
-  });
-  return d;
 }
 function allRings(t) {
   if (t.land.length) return t.land;
   var r = []; t.countries.forEach(function (c) { r = r.concat(c.rings); });
   return r;
 }
-/* 陸地・国境・訪れた国の色付けの層を作る(粗い地図 lo と詳細な地図 hi) */
+/* 陸地・国境・訪れた国の色付けの「入れ物」を作る(粗い地図 lo と詳細な地図 hi)。形そのものは rebuildGeometry で作る */
 function drawLand() {
   var host = $('trLandHost');
   if (!host) return;
@@ -2980,17 +3062,11 @@ function drawLand() {
     var t = pair[1];
     if (!t || $('trLand_' + pair[0])) return;
     var g = svgEl('g', { id: 'trLand_' + pair[0] });
-    g.append(svgEl('path', { 'class': 'trland', d: ringsD(allRings(t)), 'vector-effect': 'non-scaling-stroke' }));
+    g.append(svgEl('path', { 'class': 'trland' }));
     g.append(svgEl('g', { 'class': 'trvis' }));
-    if (t.borders.length) {
-      var d = '';
-      t.borders.forEach(function (pts) { COPIES.forEach(function (dx) { d += linePath(pts, dx); }); });
-      g.append(svgEl('path', { 'class': 'trborder', d: d, 'vector-effect': 'non-scaling-stroke' }));
-    }
+    if (t.borders.length) g.append(svgEl('path', { 'class': 'trborder' }));
     host.append(g);
   });
-  drawVisited();
-  updateLevel();
 }
 /* 表示中の便で訪れた国・地域(地図データの国の数字コード) */
 function visitedNums() {
@@ -3001,49 +3077,73 @@ function visitedNums() {
   });
   return set;
 }
-function drawVisited() {
+function curHi() { return !!world.hi && (tr.vb.w < HI_W || !world.lo); }
+function needRebuild() {
+  if (!clip.ok) return true;
+  var v = tr.vb;
+  if (curHi() !== clip.hi || Math.abs(Math.log(v.w / clip.w)) > 0.15) return true;
+  var mx = v.w * 0.3, my = v.h * 0.3;
+  return v.x < clip.x0 + mx || v.x + v.w > clip.x1 - mx || v.y < clip.y0 + my || v.y + v.h > clip.y1 - my;
+}
+function curK() {
+  var rc = tr.rect || $('trSvg').getBoundingClientRect();
+  return tr.vb.w / Math.max(rc.width || 600, 1);
+}
+function rebuildGeometry() {
+  var v = tr.vb, useHi = curHi();
+  v.x = ((v.x % MAPW) + MAPW) % MAPW;          /* 横は端でつなぎ直す(何周でも動かせる) */
+  tr.rect = $('trSvg').getBoundingClientRect();
+  var k = curK(), eps = k * 0.6, dg = digitsFor(k);
+  clip = { ok: true, x0: v.x - v.w, x1: v.x + 2 * v.w, y0: v.y - v.h, y1: v.y + 2 * v.h, w: v.w, k: k, hi: useHi };
+  var gr = $('trGrat'), step = v.w >= 500 ? 30 : (v.w >= 150 ? 10 : 5);
+  if (gr) { gr.setAttribute('d', gratPath(clip, step)); gr.setAttribute('data-step', String(step)); gr.setAttribute('stroke-width', (0.5 * k).toFixed(3)); }
   var set = visitedNums();
   [['lo', world.lo], ['hi', world.hi]].forEach(function (pair) {
-    var t = pair[1], g = $('trLand_' + pair[0]);
-    if (!t || !g) return;
+    var g = $('trLand_' + pair[0]), t = pair[1];
+    if (!g || !t) return;
+    var use = pair[0] === 'hi' ? useHi : !useHi;
+    g.style.display = use ? '' : 'none';
+    if (!use) return;
+    var land = g.querySelector('.trland');
+    land.setAttribute('d', ringsPath(allRings(t), clip, eps, dg));
+    land.setAttribute('stroke-width', (0.8 * k).toFixed(3));
+    var bo = g.querySelector('.trborder');
+    if (bo) { bo.setAttribute('d', linesPath(t.borders, clip, eps, dg)); bo.setAttribute('stroke-width', (0.5 * k).toFixed(3)); }
     var vis = g.querySelector('.trvis');
     vis.textContent = '';
+    vis.setAttribute('stroke-width', (0.8 * k).toFixed(3));
     t.countries.forEach(function (c) {
       if (!set[Number(c.id)]) return;
-      if (!c.d) c.d = ringsD(c.rings);
-      vis.append(svgEl('path', { d: c.d }));
+      vis.append(svgEl('path', { d: ringsPath(c.rings, clip, eps, dg) }));
     });
   });
+  document.querySelectorAll('#trArcs path').forEach(function (p) { p.setAttribute('stroke-width', (Number(p.getAttribute('data-w')) * k).toFixed(3)); });
+  drawPoints();
 }
-/* 拡大の度合いに応じて、地図の詳しさと緯線・経線の細かさを切り替える */
-function updateLevel() {
-  var w = tr.vb.w, useHi = !!world.hi && (w < HI_W || !world.lo);
-  var lo = $('trLand_lo'), hi = $('trLand_hi');
-  if (lo) lo.style.display = useHi ? 'none' : '';
-  if (hi) hi.style.display = useHi ? '' : 'none';
-  var g30 = $('trGrat30'), g10 = $('trGrat10'), g5 = $('trGrat5');
-  if (g30) g30.style.display = w >= 500 ? '' : 'none';
-  if (g10) g10.style.display = w < 500 && w >= 150 ? '' : 'none';
-  if (g5) g5.style.display = w < 150 ? '' : 'none';
-  if (w < HI_W && !world.hi && world.hiState !== 'fail' && !$('trScrim').hidden) loadHiWorld();
+function maybeLoadHi() {
+  if (tr.vb.w < HI_W && !world.hi && world.hiState !== 'fail' && !$('trScrim').hidden) loadHiWorld();
 }
 function applyView() {
   var v = tr.vb;
   v.w = Math.max(MIN_W, Math.min(MAPW, v.w));
   v.h = v.w * MAPH / MAPW;
-  v.x = ((v.x % MAPW) + MAPW) % MAPW;          /* 横は端でつなぎ直す(何周でも動かせる) */
   v.y = Math.max(0, Math.min(MAPH - v.h, v.y));
-  $('trSvg').setAttribute('viewBox', fx(v.x) + ' ' + fx(v.y) + ' ' + fx(v.w) + ' ' + fx(v.h));
-  updateLevel();
-  drawPoints();
+  maybeLoadHi();
+  if (needRebuild()) rebuildGeometry();
+  $('trSvg').setAttribute('viewBox', v.x.toFixed(2) + ' ' + v.y.toFixed(2) + ' ' + v.w.toFixed(2) + ' ' + v.h.toFixed(2));
 }
-function zoomAt(f, vx, vy) {
+/* ドラッグ・ピンチ中は、画面の更新を1コマに1回にまとめる */
+function scheduleView() {
+  if (tr.raf) return;
+  tr.raf = requestAnimationFrame(function () { tr.raf = 0; applyView(); });
+}
+function zoomAt(f, vx, vy, defer) {
   var v = tr.vb, nw = Math.max(MIN_W, Math.min(MAPW, v.w * f)), r = nw / v.w;
   v.x = vx - (vx - v.x) * r; v.y = vy - (vy - v.y) * r; v.w = nw;
-  applyView();
+  if (defer) scheduleView(); else applyView();
 }
 function clientToView(cx, cy) {
-  var rc = $('trSvg').getBoundingClientRect(), v = tr.vb;
+  var rc = tr.rect || $('trSvg').getBoundingClientRect(), v = tr.vb;
   return [v.x + (cx - rc.left) / Math.max(rc.width, 1) * v.w, v.y + (cy - rc.top) / Math.max(rc.height, 1) * v.h];
 }
 function fitView() {
@@ -3091,9 +3191,9 @@ function drawArcs() {
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
     var pts = gcPoints(o.a, o.b), d = '';
-    [-MAPW, 0, MAPW].forEach(function (dx) { d += linePath(pts, dx, true); });
-    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byRoute ? rc[o.pk] : yearColor(o.y),
-      'stroke-width': Math.min(4.5, 1.5 + 0.8 * Math.log(o.n) / Math.log(2)), 'vector-effect': 'non-scaling-stroke' }));
+    ARC_COPIES.forEach(function (dx) { d += linePath(pts, dx, true); });
+    var wpx = Math.min(4.5, 1.5 + 0.8 * Math.log(o.n) / Math.log(2));
+    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byRoute ? rc[o.pk] : yearColor(o.y), 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
   });
 }
 function drawPoints() {
@@ -3109,7 +3209,7 @@ function drawPoints() {
   var codes = Object.keys(cnt), showLabels = tr.labels || codes.length <= 10 || tr.vb.w < 420;
   codes.sort(function (a, b) { return cnt[a] - cnt[b]; }).forEach(function (c) {
     var p = ap[c], q = mapXY(p.lon, p.lat), r = (3.2 + Math.min(4, Math.sqrt(cnt[c]) * 0.9)) * k;
-    COPIES.forEach(function (dx) {
+    PT_COPIES.forEach(function (dx) {
       var X = q[0] + dx;
       g.append(svgEl('circle', { 'class': 'trpt', cx: fx(X), cy: fx(q[1]), r: r.toFixed(2), 'data-code': c, 'stroke-width': (1.2 * k).toFixed(2) }));
       if (showLabels) {
@@ -3139,7 +3239,7 @@ function renderMap(refit) {
   drawLand();
   renderYearChips();
   drawArcs();
-  if (refit) fitView(); else drawPoints();
+  if (refit) fitView(); else { clip.ok = false; applyView(); }
   var vis = visibleLegs(), drawn = vis.filter(function (l) { return l.hasRoute; }).length;
   var parts = [];
   if (!tr.legs.length) parts.push('搭乗実績がまだありません。予定に搭乗便(区間)を登録すると、ここにルートが描かれます。');
@@ -3291,21 +3391,22 @@ $('trSvg').addEventListener('wheel', function (ev) {
   zoomAt(ev.deltaY < 0 ? 1 / 1.2 : 1.2, p[0], p[1]);
 }, { passive: false });
 $('trSvg').addEventListener('pointerdown', function (ev) {
+  tr.rect = $('trSvg').getBoundingClientRect();
   tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
   tr.pinch = 0;
 });
 $('trSvg').addEventListener('pointermove', function (ev) {
   var prev = tr.ptrs[ev.pointerId];
   if (!prev) return;
-  var ids = Object.keys(tr.ptrs), rc = $('trSvg').getBoundingClientRect();
+  var ids = Object.keys(tr.ptrs), rc = tr.rect || $('trSvg').getBoundingClientRect();
   tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
   if (ids.length === 1) {
     var k = tr.vb.w / Math.max(rc.width, 1);
     tr.vb.x -= (ev.clientX - prev.x) * k; tr.vb.y -= (ev.clientY - prev.y) * k;
-    applyView();
+    scheduleView();
   } else if (ids.length === 2) {
     var a = tr.ptrs[ids[0]], b = tr.ptrs[ids[1]], dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (tr.pinch) { var p = clientToView((a.x + b.x) / 2, (a.y + b.y) / 2); zoomAt(tr.pinch / dist, p[0], p[1]); }
+    if (tr.pinch) { var p = clientToView((a.x + b.x) / 2, (a.y + b.y) / 2); zoomAt(tr.pinch / dist, p[0], p[1], true); }
     tr.pinch = dist;
   }
 });
@@ -3318,7 +3419,7 @@ $('trSvg').addEventListener('click', function (ev) {
   if (!c || !tr.ap || !tr.ap[c]) return;
   $('trInfo').textContent = apLabel(tr.ap[c]) + '(' + (COUNTRY_NAME[COUNTRY_OF[c]] || '国・地域の指定なし') + '): 発着 ' + tr.cnt[c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
 });
-window.addEventListener('resize', function () { if (!$('trScrim').hidden && tr.tab === 'map') drawPoints(); });
+window.addEventListener('resize', function () { tr.rect = null; clip.ok = false; if (!$('trScrim').hidden && tr.tab === 'map') applyView(); });
 
 /* ---------- 空港を自分で追加する ---------- */
 var AP_KEY = 'konohi-calendar-airports-v1';
