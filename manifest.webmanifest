@@ -1,6 +1,6 @@
 {
-  "name": "この日カレンダー",
-  "short_name": "この日",
+  "name": "フライトカレンダー",
+  "short_name": "フライト",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

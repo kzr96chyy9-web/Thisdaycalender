@@ -1,5 +1,5 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="この日"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>この日カレンダー</title>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="フライト"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>フライトカレンダー</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: iOSカレンダー風。月グリッド + 選択日のリスト。+ボタンから下からせり上がるシートで予定を追加。 */
@@ -137,6 +137,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .yscroller::-webkit-scrollbar { display: none; }
 .yblock { padding-bottom: 6px; }
 .yhead { font-size: 28px; font-weight: 700; letter-spacing: -.01em; padding: 8px 6px 6px; }
+.ystat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 10px; white-space: nowrap; }
 .yhead.cur { color: var(--accent); }
 .ygrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; padding: 0 2px 12px; }
 @media (min-width: 700px) { .ygrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -415,7 +416,7 @@ button.row:hover { background: var(--fill); }
 
 <div class="app">
   <div class="top">
-    <h1>この日カレンダー</h1>
+    <h1>フライトカレンダー</h1>
     <div id="seg" class="seg" role="group" aria-label="表示の単位(ピンチでも切り替えられます)">
       <button type="button" data-z="year" aria-pressed="false">年</button>
       <button type="button" data-z="month" aria-pressed="true">月</button>
@@ -1092,7 +1093,16 @@ function buildMonth(i, ix) {
   for (var k = 0; k < lead; k++) g.append(h('div', { class: 'cell blank', 'aria-hidden': 'true' }));
   for (var d = 1; d <= n; d++) g.append(buildCell(y, m, d, lead, ix));
   return h('section', { class: 'month', 'data-i': String(i), 'aria-label': y + '年' + (m + 1) + '月' },
-    h('div', { class: 'mhead', text: y + '年' + (m + 1) + '月' }), g);
+    (function () {
+      var mb = monthBoardOf(y, m), hd = h('div', { class: 'mhead' }, document.createTextNode(y + '年' + (m + 1) + '月'));
+      if (mb) {
+        var st = h('span', { class: 'ystat' });
+        if (ycOn && mb.n) { var yd = h('i', { class: 'tryd' }); yd.style.background = yearColor(String(y)); st.append(yd); }
+        st.append(document.createTextNode('累積搭乗回数' + mb.cum + '回　搭乗回数' + mb.n + '回'));
+        hd.append(st);
+      }
+      return hd;
+    })(), g);
 }
 
 function renderGrid(ix) {
@@ -1759,7 +1769,16 @@ function buildYear(y, ix) {
   var grid = h('div', { class: 'ygrid' });
   for (var m = 0; m < 12; m++) grid.append(buildMiniMonth(y, m, ix));
   return h('section', { class: 'yblock', 'data-y': String(y), 'aria-label': y + '年' },
-    h('div', { class: 'yhead' + (y === now.getFullYear() ? ' cur' : ''), text: y + '年' }), grid);
+    (function () {
+      var yb = yearBoardOf(y), hd = h('div', { class: 'yhead' + (y === now.getFullYear() ? ' cur' : '') }, document.createTextNode(y + '年'));
+      if (yb) {
+        var st = h('span', { class: 'ystat' });
+        if (ycOn && yb.n) { var yd = h('i', { class: 'tryd' }); yd.style.background = yearColor(String(y)); yd.setAttribute('aria-label', y + '年の搭乗日の色'); st.append(yd); }
+        st.append(document.createTextNode('累積搭乗回数' + yb.cum + '回　搭乗回数' + yb.n + '回'));
+        hd.append(st);
+      }
+      return hd;
+    })(), grid);
 }
 function renderYear(ix) {
   ixCache = ix;
@@ -2071,7 +2090,7 @@ async function doShare() {
   if (!b.data.count && !b.data.airports.length) { bkMsg('書き出せる予定がありません。', 'err'); return; }
   try {
     var file = new File([b.text], b.name, { type: 'application/json' });
-    await navigator.share({ files: [file], title: 'この日カレンダーのバックアップ' });
+    await navigator.share({ files: [file], title: 'フライトカレンダーのバックアップ' });
     markBackup();
     bkMsg('共有しました。「"ファイル"に保存」を選ぶと、iCloud Driveなどに残せます。');
   } catch (err) {
@@ -2587,7 +2606,7 @@ function legCount(e, date) {
 }
 function calcBoarding() {
   var legs = collectLegs();
-  var R = { total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
+  var R = { dates: legs.map(function (l) { return l.date; }), total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
   var byYear = {}, dates = {};
   function unknown(t) { t = String(t).trim(); R.unknown[t] = (R.unknown[t] || 0) + 1; }
   legs.forEach(function (l) {
@@ -2619,8 +2638,26 @@ function setVal(el, parts) {
     else el.append(document.createTextNode(p[0]));
   });
 }
+var yearRows = [], legDates = [];
+/* 年表示の見出し用: その年の搭乗回数と、その年末までの累積搭乗回数。最初の搭乗より前の年と、今年より先の年は null */
+function yearBoardOf(y) {
+  if (!yearRows.length || String(y) < yearRows[0].y || y > now.getFullYear()) return null;
+  var n = 0, cum = 0;
+  yearRows.forEach(function (r) { if (r.y === String(y)) n = r.n; if (r.y <= String(y)) cum = r.cum; });
+  return { n: n, cum: cum };
+}
+/* 月表示の見出し用: その月の搭乗回数と、その月末までの累積搭乗回数。最初の搭乗より前の月と、今月より先の月は null */
+function monthBoardOf(y, m) {
+  if (!legDates.length) return null;
+  var key = y + '-' + String(m + 1).padStart(2, '0'), cur = now.getFullYear() * 12 + now.getMonth();
+  if (key < legDates[0].slice(0, 7) || y * 12 + m > cur) return null;
+  var n = 0, cum = 0;
+  legDates.forEach(function (d) { var k = d.slice(0, 7); if (k === key) n++; if (k <= key) cum++; });
+  return { n: n, cum: cum };
+}
 function renderStats() {
   var b = calcBoarding();
+  yearRows = b.rows; legDates = b.dates;
   $('stNum').textContent = String(b.total);
   if ($('stScrim').hidden) return;
   setVal($('stTotal'), [[fmtInt(b.total)], ['回', 1]]);
