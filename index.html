@@ -3390,41 +3390,25 @@ $('trSvg').addEventListener('wheel', function (ev) {
   var p = clientToView(ev.clientX, ev.clientY);
   zoomAt(ev.deltaY < 0 ? 1 / 1.2 : 1.2, p[0], p[1]);
 }, { passive: false });
-/* 指の本数は touch イベントの実数を正とする(pointerup が届かず指が「取り残される」と、1本指のスワイプが拡大縮小になるため) */
-tr.nTouch = 0;
-function syncTouches(ev) {
-  tr.nTouch = ev.touches ? ev.touches.length : 0;
-  if (tr.nTouch === 0) { tr.ptrs = {}; tr.pinch = 0; }
-}
-['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) {
-  $('trSvg').addEventListener(n, syncTouches, { passive: true });
-});
-function prunePtrs(keepId) {
-  var ids = Object.keys(tr.ptrs);
-  if (ids.length < 2) return;
-  var now = Date.now();
-  if (tr.nTouch <= 1) { // 実際の指は1本以下 → 他は取り残し
-    var keep = tr.ptrs[keepId]; tr.ptrs = {}; if (keep) tr.ptrs[keepId] = keep; tr.pinch = 0; return;
-  }
-  ids.forEach(function (id) { if (id !== String(keepId) && now - tr.ptrs[id].t > 3000 && tr.ptrs[id].moved) { delete tr.ptrs[id]; tr.pinch = 0; } });
-}
+/* 取り残された指の記録(pointerup が届かなかったもの)は、更新が止まっていれば捨てる。軽量な時刻比較のみ */
+var STALE_MS = 400;
 $('trSvg').addEventListener('pointerdown', function (ev) {
   tr.rect = $('trSvg').getBoundingClientRect();
-  if (ev.pointerType === 'touch' || ev.pointerType === 'pen') {
-    // 新しい1本指の接触では、古い状態を必ず捨てる
-    if (tr.nTouch === 0 && Object.keys(tr.ptrs).length) { tr.ptrs = {}; }
-  } else { tr.ptrs = {}; }
-  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: Date.now(), moved: false };
+  var now = Date.now(), ids = Object.keys(tr.ptrs);
+  for (var i = 0; i < ids.length; i++) if (ev.pointerType === 'mouse' || now - tr.ptrs[ids[i]].t > 1500) delete tr.ptrs[ids[i]];
+  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: now };
   tr.pinch = 0;
 });
 $('trSvg').addEventListener('pointermove', function (ev) {
   var prev = tr.ptrs[ev.pointerId];
   if (!prev) return;
-  if (ev.pointerType === 'mouse' && ev.buttons === 0) { delete tr.ptrs[ev.pointerId]; return; }
-  prunePtrs(ev.pointerId);
-  var ids = Object.keys(tr.ptrs), rc = tr.rect || $('trSvg').getBoundingClientRect();
-  if (!prev.moved && Math.hypot(ev.clientX - prev.x, ev.clientY - prev.y) > 4) { try { $('trSvg').setPointerCapture(ev.pointerId); } catch (e) {} }
-  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: Date.now(), moved: true };
+  var now = Date.now(), ids = Object.keys(tr.ptrs), rc = tr.rect || $('trSvg').getBoundingClientRect();
+  tr.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: now };
+  if (ids.length > 1) {
+    // 2本指でも、もう片方が長く動いていなければ取り残しとみなして1本指扱いにする
+    for (var i = 0; i < ids.length; i++) if (ids[i] !== String(ev.pointerId) && now - tr.ptrs[ids[i]].t > STALE_MS) { delete tr.ptrs[ids[i]]; tr.pinch = 0; }
+    ids = Object.keys(tr.ptrs);
+  }
   if (ids.length === 1) {
     var k = tr.vb.w / Math.max(rc.width, 1);
     tr.vb.x -= (ev.clientX - prev.x) * k; tr.vb.y -= (ev.clientY - prev.y) * k;
@@ -3435,10 +3419,10 @@ $('trSvg').addEventListener('pointermove', function (ev) {
     tr.pinch = dist;
   }
 });
-function endPtr(ev) { delete tr.ptrs[ev.pointerId]; tr.pinch = 0; try { $('trSvg').releasePointerCapture(ev.pointerId); } catch (e) {} }
+function endPtr(ev) { delete tr.ptrs[ev.pointerId]; tr.pinch = 0; }
 $('trSvg').addEventListener('pointerup', endPtr);
 $('trSvg').addEventListener('pointercancel', endPtr);
-$('trSvg').addEventListener('lostpointercapture', endPtr);
+$('trSvg').addEventListener('pointerleave', endPtr);
 $('trSvg').addEventListener('click', function (ev) {
   var c = ev.target.getAttribute && ev.target.getAttribute('data-code');
   if (!c || !tr.ap || !tr.ap[c]) return;
