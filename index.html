@@ -369,6 +369,16 @@ button.row:hover { background: var(--fill); }
 .trc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .sty.trmi { grid-template-columns: 52px 1fr 36px 76px; }
 .fltnote { font-size: 12px; color: var(--muted); padding: 2px 4px 0; line-height: 1.4; }
+.yleg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 12px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.yleg::-webkit-scrollbar { display: none; }
+.yleg button { flex: 0 0 auto; border: 0; background: var(--surface); color: var(--fg); border-radius: 14px; padding: 0 10px; min-height: 26px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.ycrow { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.ycrow .ycy { font-weight: 700; min-width: 54px; }
+.ycsw { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 200px; }
+.ycb { width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); }
+.ycb[aria-pressed="true"] { outline: 3px solid var(--link); outline-offset: 2px; }
+.ycrow input[type=color] { width: 36px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
+.dot.flight.yc { box-shadow: 0 0 0 1px rgba(128,128,128,.4); }
 .aprow { display: grid; gap: 4px; padding: 10px 12px; }
 .aprow label { font-size: 12px; color: var(--muted); }
 .list .aprow input, .list .aprow select { width: 100%; min-height: 40px; border: 0; border-radius: 8px; padding: 0 10px; background: var(--fill); color: var(--fg); font-size: 16px; font-family: inherit; box-sizing: border-box; display: block; }
@@ -435,6 +445,8 @@ button.row:hover { background: var(--fill); }
     </span>
     <button type="button" id="stBtn" class="pill sm stchip" aria-haspopup="dialog" title="搭乗実績の集計を開く">累積搭乗<b id="stNum">0</b>回</button>
   </div>
+
+  <div id="yearLegend" class="yleg" role="group" aria-label="搭乗日の年ごとの色(タップで色を変更)" hidden></div>
 
   <div id="layout" class="layout" data-zoom="month">
     <section id="yearPanel" class="panel" aria-label="年表示。月をタップして開きます" hidden>
@@ -548,7 +560,7 @@ button.row:hover { background: var(--fill); }
       <div class="strow"><span>初めての搭乗</span><span id="stFirst">-</span></div>
       <div class="strow"><span>直近の搭乗</span><span id="stLast">-</span></div>
     </div>
-    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button></div>
+    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button><button type="button" id="ycOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">搭乗日の色を年ごとに変える(カレンダーと地図で共通)</button></div>
     <div class="dayhelp">年ごとの搭乗実績</div>
     <div class="list" id="stYears"></div>
     <p id="stCover" class="msg"></p>
@@ -586,12 +598,24 @@ button.row:hover { background: var(--fill); }
         </div>
       </div>
       <p id="trInfo" class="msg"></p>
-      <div class="bkbtns" style="padding:0 4px 10px"><button type="button" id="apOpenMap" class="btn">空港を追加・管理</button></div>
+      <div class="bkbtns" style="padding:0 4px 10px"><button type="button" id="apOpenMap" class="btn">空港を追加・管理</button><button type="button" id="ycOpenMap" class="btn">年の色を変える</button></div>
     </div>
     <div id="trStats" hidden></div>
   </div>
 </div>
 
+<div id="ycScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ycTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="ycTitle">搭乗日の色(年ごと)</h2>
+      <button type="button" id="ycClose" class="textbtn strong r">完了</button>
+    </div>
+    <div class="list"><div class="aprow2"><span class="aptxt"><div class="apn">カレンダーの搭乗日を年の色にする</div><div class="apd">オフにすると従来の青点になります。色は地図の路線図(年ごとの色分け)と共通です。</div></span><span class="seg" id="ycOnSeg" role="group" aria-label="搭乗日の色"><button type="button" data-on="1" aria-pressed="true">年の色</button><button type="button" data-on="0" aria-pressed="false">青</button></span></div></div>
+    <div class="dayhelp">年ごとの色(タップして選ぶ・右端は好きな色)</div>
+    <div class="list" id="ycList"></div>
+  </div>
+</div>
 <div id="apScrim" class="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apTitle">
     <div class="sheet-head">
@@ -938,6 +962,39 @@ function markOf(e, date) {
    all    = 全期間: 搭乗した日の月日を、すべての年で青点にする(従来の動作)
    actual = 実搭乗日: 実際に搭乗した日と、それより後の年の同じ月日だけ青点にする。搭乗日より前の年には出さない */
 var BM_KEY = 'konohi-calendar-boardmode';
+/* 年ごとの色: 地図の路線図とカレンダーの搭乗日で共通。変更した年だけ保存し、未設定の年は初期色(12色を順に)を使う */
+var YC_KEY = 'konohi-calendar-yearcolors-v1', YC_ON_KEY = 'konohi-calendar-yearcolors-on';
+function cleanYC(o) {
+  var r = {};
+  if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (k) {
+    if (/^\d{4}$/.test(k) && typeof o[k] === 'string' && /^#[0-9a-f]{6}$/i.test(o[k])) r[k] = o[k].toUpperCase();
+  });
+  return r;
+}
+var YEAR_COLORS = (function () { try { return cleanYC(JSON.parse(localStorage.getItem(YC_KEY) || '{}')); } catch (e) { return {}; } })();
+var ycOn = (function () { try { return localStorage.getItem(YC_ON_KEY) !== '0'; } catch (e) { return true; } })();
+function saveYC() { try { localStorage.setItem(YC_KEY, JSON.stringify(YEAR_COLORS)); localStorage.setItem(YC_ON_KEY, ycOn ? '1' : '0'); } catch (e) {} }
+var byCache = null;
+function boardYears() {
+  if (byCache) return byCache;
+  var set = {};
+  state.events.forEach(function (e) {
+    if (!e || e.example) return;
+    var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
+    for (var i = 0; i <= n; i++) { var d = i === 0 ? e.date : addDays(e.date, i); if (boardingOn(e, d)) set[d.slice(0, 4)] = 1; }
+  });
+  return (byCache = Object.keys(set).sort());
+}
+function yearColor(y) { return YEAR_COLORS[y] || ROUTE_COLORS[Math.max(0, boardYears().indexOf(y)) % ROUTE_COLORS.length]; }
+function textOn(hex) {
+  var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000' : '#fff';
+}
+function flightDot(y) {
+  var d = h('i', { class: 'dot flight' });
+  if (ycOn && y) { d.style.background = yearColor(y); d.classList.add('yc'); }
+  return d;
+}
 var boardMode = (function () { try { return localStorage.getItem(BM_KEY) === 'actual' ? 'actual' : 'all'; } catch (e) { return 'all'; } })();
 function othersFor(list, date) {
   return (list || []).filter(function (x) {
@@ -989,10 +1046,16 @@ function buildCell(y, m, d, lead, ix) {
     else if (k === 'cat') catEvents.push(e);
   });
   // 搭乗があった日は年を問わず青点。同じ月日に他の年の搭乗があれば、その年でも青点にする。
-  var otherBoarding = others.some(function (x) { return markOf(x.e, x.date) === 'flight'; });
-  var blue = boarding || otherBoarding;
-  if (blue) dots.append(h('i', { class: 'dot flight' }));
-  var shown = catEvents.slice(0, blue ? 2 : 3);
+  var fy = {};
+  if (boarding) fy[date.slice(0, 4)] = 1;
+  others.forEach(function (x) { if (markOf(x.e, x.date) === 'flight') fy[x.date.slice(0, 4)] = 1; });
+  var fyl = Object.keys(fy).sort().reverse();
+  var blue = fyl.length > 0, nfd = 0;
+  if (blue) {
+    if (!ycOn) { dots.append(flightDot(null)); nfd = 1; }
+    else fyl.slice(0, 2).forEach(function (y) { dots.append(flightDot(y)); nfd++; });
+  }
+  var shown = catEvents.slice(0, blue ? (nfd > 1 ? 1 : 2) : 3);
   shown.forEach(function (e) { dots.append(h('i', { class: 'dot', 'data-cat': catOf(e) })); });
   if (catEvents.length > shown.length) dots.append(h('span', { class: 'more', text: '+' + (catEvents.length - shown.length) }));
   if (!blue && !catEvents.length && others.some(function (x) { return markOf(x.e, x.date); })) dots.append(h('i', { class: 'dot hollow' }));
@@ -1008,7 +1071,7 @@ function buildCell(y, m, d, lead, ix) {
   var label = (m + 1) + '月' + d + '日 ' + DOW[wd] + '曜日';
   if (gn) label += '、メモ: ' + gn;
   if (boarding) label += '、搭乗あり';
-  else if (otherBoarding) label += '、他の年の同じ日に搭乗あり';
+  else if (blue) label += '、他の年の同じ日に搭乗あり';
   if (exact.length) label += '、' + exact.length + '件の出来事';
   else if (others.length) label += '、他の年の同じ日に' + others.length + '件の出来事';
   return h('button', {
@@ -1236,10 +1299,11 @@ function renderDay(ix) {
 }
 
 function render() {
-  boardMemo.clear();
+  boardMemo.clear(); byCache = null;
   var ix = index();
   renderStatus();
   renderStats();
+  renderYearLegend();
   renderNav();
   if (state.zoom === 'year') renderYear(ix); else renderGrid(ix);
   renderDay(ix);
@@ -1670,18 +1734,20 @@ function buildMiniMonth(y, m, ix) {
   for (var d = 1; d <= n; d++) {
     var date = ymd(y, m, d);
     var exact = ix.byDate.get(date) || [];
-    var cat = null, blue = false;
+    var cat = null, blue = false, byr = null;
     for (var q = 0; q < exact.length; q++) {
       var mk = markOf(exact[q], date);
-      if (mk === 'flight') blue = true;
+      if (mk === 'flight') { blue = true; byr = date.slice(0, 4); }
       else if (mk === 'cat' && !cat) cat = catOf(exact[q]);
     }
     if (!blue) {
       var oth = othersFor(ix.byMD.get(date.slice(5)), date);
-      for (var r = 0; r < oth.length && !blue; r++) blue = markOf(oth[r].e, oth[r].date) === 'flight';
+      for (var r = 0; r < oth.length && !blue; r++) { blue = markOf(oth[r].e, oth[r].date) === 'flight'; if (blue) byr = oth[r].date.slice(0, 4); }
     }
     var cls = 'md' + (blue ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '');
-    g.append(h('span', { class: cls, 'data-cat': cat, text: d }));
+    var msp = h('span', { class: cls, 'data-cat': cat, text: d });
+    if (blue && ycOn && byr) { var yc = yearColor(byr); msp.style.background = yc; msp.style.color = textOn(yc); }
+    g.append(msp);
   }
   var cur = y === now.getFullYear() && m === now.getMonth();
   return h('button', {
@@ -1974,7 +2040,8 @@ function buildBackup() {
     exportedAt: new Date().toISOString(),
     count: list.length,
     events: list,
-    airports: CUSTOM_APS.map(function (c) { return Object.assign({}, c, { aliases: (c.aliases || []).slice() }); })
+    airports: CUSTOM_APS.map(function (c) { return Object.assign({}, c, { aliases: (c.aliases || []).slice() }); }),
+    yearColors: Object.assign({}, YEAR_COLORS)
   };
 }
 function backupFile() {
@@ -2091,7 +2158,8 @@ function loadBackupText(text, name) {
   var hasAps = !Array.isArray(json) && Array.isArray(json.airports), aps = hasAps ? json.airports.map(cleanCustomAirport).filter(Boolean) : [];
   if (!items.length && !aps.length) { bkMsg('読み込める予定が見つかりませんでした。', 'err'); renderBk(); return; }
   var apNew = aps.filter(function (c) { return !CUSTOM_APS.some(function (x) { return JSON.stringify(x) === JSON.stringify(c); }); });
-  bk.pending = { name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
+  var ycIn = (!Array.isArray(json) && json.yearColors) ? cleanYC(json.yearColors) : null;
+  bk.pending = { yc: ycIn && Object.keys(ycIn).length ? ycIn : null, name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
   renderBk();
 }
 function onPickFile(file) {
@@ -2168,6 +2236,7 @@ async function applyImport(mode) {
       saveCustomAirports(); rebuildAirportData();
       apMsgText = ' 追加した空港は' + CUSTOM_APS.length + '件になりました。';
     }
+    if (p.yc) { YEAR_COLORS = mode === 'replace' ? Object.assign({}, p.yc) : Object.assign(YEAR_COLORS, p.yc); saveYC(); }
     bk.pending = null;
     bk.confirmReplace = false;
     $('bkPaste').value = '';
@@ -2947,7 +3016,6 @@ var ROUTE_COLORS = ['#0A84FF', '#FF9F0A', '#30D158', '#BF5AF2', '#FF453A', '#64D
 var tr = { tab: 'map', year: '', colorBy: 'year', legs: [], R: null, vb: { x: 0, y: 0, w: MAPW, h: MAPH }, labels: false, baseBuilt: false, ptrs: {}, pinch: 0 };
 
 function trYears() { return Object.keys(tr.R ? tr.R.byYear : {}).sort(); }
-function yearColor(y) { return ROUTE_COLORS[Math.max(0, trYears().indexOf(y)) % ROUTE_COLORS.length]; }
 
 /* 世界を横に2枚つなげた範囲(0〜2000)に描く。表示位置は常に 0〜1000 の範囲に戻すので、どこまで動かしてもつながって見える */
 /* ---- 描画を軽くする工夫 ----
@@ -3586,6 +3654,52 @@ function refreshAfterAirportChange() {
     if (tr.tab === 'map') renderMap(false); else renderStatsTab();
   }
 }
+function refreshYearColors() {
+  render();
+  if (!$('trScrim').hidden && tr.tab === 'map' && tr.R) renderMap(false);
+}
+function renderYearLegend() {
+  var box = $('yearLegend'), ys = boardYears();
+  box.textContent = '';
+  if (!ycOn || !ys.length) { box.hidden = true; return; }
+  ys.slice().reverse().forEach(function (y) {
+    var i = h('i', { class: 'tryd' }); i.style.background = yearColor(y);
+    box.append(h('button', { type: 'button', 'aria-label': y + '年の色を変える', onclick: openYc }, i, document.createTextNode(y + '年')));
+  });
+  box.hidden = false;
+}
+function renderYc() {
+  Array.prototype.forEach.call(document.querySelectorAll('#ycOnSeg button'), function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-on') === '1') === ycOn)); });
+  var box = $('ycList'); box.textContent = '';
+  var ys = boardYears();
+  if (!ys.length) { box.append(h('p', { class: 'msg', text: '搭乗の記録がある年がまだありません。搭乗便を登録すると、年ごとに色を選べます。' })); return; }
+  ys.forEach(function (y) {
+    var cur = yearColor(y), row = h('div', { class: 'ycrow' }), sw = h('span', { class: 'ycsw' });
+    row.append(h('span', { class: 'ycy', text: y + '年' }));
+    ROUTE_COLORS.forEach(function (c) {
+      var b = h('button', { type: 'button', class: 'ycb', 'aria-label': y + '年の色を' + c + 'にする', 'aria-pressed': String(c.toUpperCase() === cur.toUpperCase()) });
+      b.style.background = c;
+      b.addEventListener('click', function () { YEAR_COLORS[y] = c.toUpperCase(); saveYC(); refreshYearColors(); renderYc(); });
+      sw.append(b);
+    });
+    row.append(sw);
+    var inp = document.createElement('input'); inp.type = 'color'; inp.value = cur.toLowerCase(); inp.setAttribute('aria-label', y + '年の好きな色');
+    inp.addEventListener('change', function () { YEAR_COLORS[y] = inp.value.toUpperCase(); saveYC(); refreshYearColors(); renderYc(); });
+    row.append(inp);
+    if (YEAR_COLORS[y]) row.append(h('button', { type: 'button', class: 'textbtn', text: '初期色', onclick: function () { delete YEAR_COLORS[y]; saveYC(); refreshYearColors(); renderYc(); } }));
+    box.append(row);
+  });
+}
+function openYc() { $('ycScrim').hidden = false; renderYc(); }
+function closeYc() { $('ycScrim').hidden = true; }
+$('ycOpen').addEventListener('click', openYc);
+$('ycOpenMap').addEventListener('click', openYc);
+$('ycClose').addEventListener('click', closeYc);
+$('ycScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('ycScrim')) closeYc(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('ycScrim').hidden) { closeYc(); ev.stopImmediatePropagation(); } }, true);
+Array.prototype.forEach.call(document.querySelectorAll('#ycOnSeg button'), function (b) {
+  b.addEventListener('click', function () { ycOn = b.getAttribute('data-on') === '1'; saveYC(); refreshYearColors(); renderYc(); });
+});
 function openAp(prefill) {
   $('apScrim').hidden = false;
   resetApForm(prefill); apMsg(''); renderApList();
