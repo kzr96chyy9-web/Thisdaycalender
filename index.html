@@ -457,7 +457,8 @@ button.row:hover { background: var(--fill); }
       <div id="dowrow" class="cal dowrow" aria-hidden="true"></div>
       <div id="scroller" class="scroller" tabindex="0" role="region" aria-label="カレンダー。縦にスクロールして月を移動できます"></div>
       <p class="legend">
-        <span><i class="dot flight"></i><span id="legFlight">搭乗あり(他の年の同じ日を含む・今日以降は非表示)</span></span>
+        <span><i class="dot flight"></i><span id="legFlight">搭乗あり(他の年の同じ日を含む・今日以降の搭乗予定は除く)</span></span>
+        <span><i class="dot" style="--c: var(--fg); background: transparent; box-shadow: inset 0 0 0 2px var(--link)"></i>搭乗予定(今日以降・集計には入れません)</span>
         <span><i class="dot" style="--c: var(--fg)"></i>その他の予定</span>
         <span><i class="dot hollow"></i>他の年の同じ日に予定あり</span>
       </p>
@@ -943,6 +944,11 @@ function boardingOn(e, date) {
   if (flightsOf(e, date).length) return true;
   return isFlightMemo(dayNoteOf(e, date));
 }
+/* 今日以降に入れた搭乗予約(まだ搭乗していない便)。集計には入れず、日付に枠(輪)で示す */
+function plannedOn(e, date) {
+  if (!isFutureDay(date) || e.example) return false;
+  return flightsOf(e, date).length > 0 || isFlightMemo(dayNoteOf(e, date));
+}
 function hasAnyBoarding(e) {
   var key = (e.id || '') + '|' + e.date;
   if (boardMemo.has(key)) return boardMemo.get(key);
@@ -982,7 +988,7 @@ function boardYears() {
   state.events.forEach(function (e) {
     if (!e || e.example) return;
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
-    for (var i = 0; i <= n; i++) { var d = i === 0 ? e.date : addDays(e.date, i); if (boardingOn(e, d)) set[d.slice(0, 4)] = 1; }
+    for (var i = 0; i <= n; i++) { var d = i === 0 ? e.date : addDays(e.date, i); if (boardingOn(e, d) || plannedOn(e, d)) set[d.slice(0, 4)] = 1; }
   });
   return (byCache = Object.keys(set).sort());
 }
@@ -990,6 +996,12 @@ function yearColor(y) { return YEAR_COLORS[y] || ROUTE_COLORS[Math.max(0, boardY
 function textOn(hex) {
   var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000' : '#fff';
+}
+function plannedDot(y) {
+  var d = h('i', { class: 'dot flight plan' });
+  var c = ycOn ? yearColor(y) : '#0A84FF';
+  d.style.background = 'transparent'; d.style.boxShadow = 'inset 0 0 0 2px ' + c;
+  return d;
 }
 function flightDot(y) {
   var d = h('i', { class: 'dot flight' });
@@ -1001,8 +1013,7 @@ function othersFor(list, date) {
   return (list || []).filter(function (x) {
     if (x.date === date) return false;
     var boarded = markOf(x.e, x.date) === 'flight';
-    /* 今日以降の日には、他の年の搭乗も出さない(青点も「他の年の同じ日」の一覧も) */
-    if (boarded && isFutureDay(date)) return false;
+    /* 今日以降の日にも、過去の年の搭乗実績は出す(今日以降の搭乗予定そのものは boardingOn で除外済み) */
     if (boardMode === 'actual' && x.date > date && boarded) return false;
     return true;
   });
@@ -1012,7 +1023,7 @@ function renderBm() {
     b.setAttribute('aria-pressed', String(b.getAttribute('data-bm') === boardMode));
   });
   var lg = $('legFlight');
-  if (lg) lg.textContent = boardMode === 'actual' ? '搭乗あり(搭乗日以降の同じ日を含む・今日以降は非表示)' : '搭乗あり(他の年の同じ日を含む・今日以降は非表示)';
+  if (lg) lg.textContent = boardMode === 'actual' ? '搭乗あり(搭乗日以降の同じ日を含む・今日以降の搭乗予定は除く)' : '搭乗あり(他の年の同じ日を含む・今日以降の搭乗予定は除く)';
 }
 function setBoardMode(m) {
   m = m === 'actual' ? 'actual' : 'all';
@@ -1040,10 +1051,11 @@ function buildCell(y, m, d, lead, ix) {
   var exact = ix.byDate.get(date) || [];
   var others = othersFor(ix.byMD.get(date.slice(5)), date);
   var dots = h('span', { class: 'dots' });
-  var boarding = false, catEvents = [];
+  var boarding = false, catEvents = [], planned = false;
   exact.forEach(function (e) {
     var k = markOf(e, date);
-    if (k === 'flight') boarding = true;
+    if (plannedOn(e, date)) planned = true;
+    else if (k === 'flight') boarding = true;
     else if (k === 'cat') catEvents.push(e);
   });
   // 搭乗があった日は年を問わず青点。同じ月日に他の年の搭乗があれば、その年でも青点にする。
@@ -1056,7 +1068,8 @@ function buildCell(y, m, d, lead, ix) {
     if (!ycOn) { dots.append(flightDot(null)); nfd = 1; }
     else fyl.slice(0, 2).forEach(function (y) { dots.append(flightDot(y)); nfd++; });
   }
-  var shown = catEvents.slice(0, blue ? (nfd > 1 ? 1 : 2) : 3);
+  if (planned) { dots.append(plannedDot(date.slice(0, 4))); nfd++; }
+  var shown = catEvents.slice(0, (blue || planned) ? (nfd > 1 ? 1 : 2) : 3);
   shown.forEach(function (e) { dots.append(h('i', { class: 'dot', 'data-cat': catOf(e) })); });
   if (catEvents.length > shown.length) dots.append(h('span', { class: 'more', text: '+' + (catEvents.length - shown.length) }));
   if (!blue && !catEvents.length && others.some(function (x) { return markOf(x.e, x.date); })) dots.append(h('i', { class: 'dot hollow' }));
@@ -1071,6 +1084,7 @@ function buildCell(y, m, d, lead, ix) {
   }
   var label = (m + 1) + '月' + d + '日 ' + DOW[wd] + '曜日';
   if (gn) label += '、メモ: ' + gn;
+  if (planned) label += '、搭乗予定あり';
   if (boarding) label += '、搭乗あり';
   else if (blue) label += '、他の年の同じ日に搭乗あり';
   if (exact.length) label += '、' + exact.length + '件の出来事';
@@ -1744,9 +1758,10 @@ function buildMiniMonth(y, m, ix) {
   for (var d = 1; d <= n; d++) {
     var date = ymd(y, m, d);
     var exact = ix.byDate.get(date) || [];
-    var cat = null, blue = false, byr = null;
+    var cat = null, blue = false, byr = null, plan = false;
     for (var q = 0; q < exact.length; q++) {
       var mk = markOf(exact[q], date);
+      if (plannedOn(exact[q], date)) { plan = true; continue; }
       if (mk === 'flight') { blue = true; byr = date.slice(0, 4); }
       else if (mk === 'cat' && !cat) cat = catOf(exact[q]);
     }
@@ -1754,9 +1769,10 @@ function buildMiniMonth(y, m, ix) {
       var oth = othersFor(ix.byMD.get(date.slice(5)), date);
       for (var r = 0; r < oth.length && !blue; r++) { blue = markOf(oth[r].e, oth[r].date) === 'flight'; if (blue) byr = oth[r].date.slice(0, 4); }
     }
-    var cls = 'md' + (blue ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '');
+    var cls = 'md' + (blue && !plan ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '');
     var msp = h('span', { class: cls, 'data-cat': cat, text: d });
-    if (blue && ycOn && byr) { var yc = yearColor(byr); msp.style.background = yc; msp.style.color = textOn(yc); }
+    if (blue && !plan && ycOn && byr) { var yc = yearColor(byr); msp.style.background = yc; msp.style.color = textOn(yc); }
+    if (plan) { var pc = ycOn ? yearColor(String(y)) : '#0A84FF'; msp.style.boxShadow = 'inset 0 0 0 2px ' + pc; msp.style.borderRadius = '50%'; msp.style.fontWeight = '700'; }
     g.append(msp);
   }
   var cur = y === now.getFullYear() && m === now.getMonth();
