@@ -320,6 +320,8 @@ button.row:hover { background: var(--fill); }
 .bmode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 12px; margin: 0 6px 8px; }
 .bmode .seg button { padding: 0 12px; min-height: 26px; font-size: 12px; }
 .stchip { margin-left: auto; }
+.rsv-pc.stchip { margin-left: auto; }
+.rsv-pc.stchip + .stchip { margin-left: 0; }
 .stchip b { font-weight: 700; margin: 0 2px; font-variant-numeric: tabular-nums; }
 .sttiles { display: grid; grid-template-columns: 1fr 1fr; }
 .sttile { padding: 14px 12px; min-width: 0; }
@@ -373,6 +375,13 @@ button.row:hover { background: var(--fill); }
 .yleg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 12px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .yleg::-webkit-scrollbar { display: none; }
 .yleg button { flex: 0 0 auto; border: 0; background: var(--surface); color: var(--fg); border-radius: 14px; padding: 0 10px; min-height: 26px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.rsv-pc { display: none; }
+@media (min-width: 601px) { .rsv-phone { display: none; } .rsv-pc { display: inline-flex; align-items: center; } }
+.rsvrow { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; padding: 10px 12px; align-items: center; }
+.rsvrow input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(128,128,128,.35); background: var(--bg, transparent); color: var(--fg); }
+.rsvrow .rsvck { grid-row: span 2; width: 22px; height: 22px; }
+.rsvrow .rsvwarn { grid-column: 2 / 4; font-size: 12px; color: var(--accent); }
+#rsvText { width: 100%; box-sizing: border-box; min-height: 130px; font: inherit; font-size: 14px; padding: 10px; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background: var(--surface); color: var(--fg); resize: vertical; }
 .ycrow { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
 .ycrow .ycy { font-weight: 700; min-width: 54px; }
 .ycsw { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 200px; }
@@ -422,7 +431,7 @@ button.row:hover { background: var(--fill); }
       <button type="button" data-z="month" aria-pressed="true">月</button>
       <button type="button" data-z="day" aria-pressed="false">日</button>
     </div>
-    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button></span>
+    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="rsvBtn" class="pill sm rsv-phone" aria-haspopup="dialog">予約取込</button><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button></span>
   </div>
 
   <div id="monthbar" class="monthbar">
@@ -444,6 +453,7 @@ button.row:hover { background: var(--fill); }
       <button type="button" data-bm="all" aria-pressed="true">全期間</button>
       <button type="button" data-bm="actual" aria-pressed="false">実搭乗日以降</button>
     </span>
+    <button type="button" id="rsvBtn2" class="pill sm rsv-pc stchip" aria-haspopup="dialog" style="margin-right:6px">予約取込</button>
     <button type="button" id="stBtn" class="pill sm stchip" aria-haspopup="dialog" title="搭乗実績の集計を開く">累積搭乗<b id="stNum">0</b>回</button>
   </div>
 
@@ -606,6 +616,23 @@ button.row:hover { background: var(--fill); }
   </div>
 </div>
 
+<div id="rsvScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rsvTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="rsvTitle">予約を取り込む</h2>
+      <button type="button" id="rsvClose" class="textbtn strong r">閉じる</button>
+    </div>
+    <div class="dayhelp">予約確認メールや予約画面の文字を貼り付け</div>
+    <div class="list"><div class="aprow"><textarea id="rsvText" placeholder="例:&#10;2027/03/05 JL9 羽田 09:00 → 那覇 12:00&#10;(メールの本文をそのまま貼り付けられます)" autocomplete="off"></textarea>
+      <div class="bkbtns"><button type="button" id="rsvParse" class="btn">読み取る</button><button type="button" id="rsvPaste" class="btn">貼り付け</button></div></div></div>
+    <p id="rsvMsg" class="msg" role="status"></p>
+    <div id="rsvPrevHead" class="dayhelp" hidden>読み取った便(内容は直せます。チェックした便を追加します)</div>
+    <div class="list" id="rsvList"></div>
+    <div id="rsvAddWrap" class="bkbtns" style="padding:8px 12px" hidden><button type="button" id="rsvAdd" class="btn">カレンダーに追加</button></div>
+    <p class="msg">写真やスクリーンショットは、この画面では文字として読み取れません。画像の場合は、文字をコピーして貼り付けるか、チャットでClaudeに画像を送ってください。今日以降の便は「搭乗予定」の輪で表示し、搭乗済みの集計には入れません。</p>
+  </div>
+</div>
 <div id="ycScrim" class="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ycTitle">
     <div class="sheet-head">
@@ -3707,6 +3734,151 @@ function refreshAfterAirportChange() {
     if (tr.tab === 'map') renderMap(false); else renderStatsTab();
   }
 }
+
+/* ---------- 予約の取り込み(貼り付けた文章から便を読み取る) ---------- */
+var MONTHS_EN = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+function z2h(t) {
+  return String(t).replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/　/g, ' ');
+}
+function mkDate(y, mo, d) {
+  if (mo < 1 || mo > 12 || d < 1 || d > dim(y, mo - 1)) return '';
+  return ymd(y, mo - 1, d);
+}
+/* 年がない日付は、今日以降になる最も近い年とみなす(予約の取り込みが目的のため) */
+function inferYear(mo, d) {
+  var y = now.getFullYear(), t = mkDate(y, mo, d);
+  return (t && t < TODAY) ? y + 1 : y;
+}
+function findDates(line) {
+  var out = [], m, re;
+  re = /(\d{4})\s*[\/.\-年]\s*(\d{1,2})\s*[\/.\-月]\s*(\d{1,2})/g;
+  while ((m = re.exec(line))) { var d1 = mkDate(+m[1], +m[2], +m[3]); if (d1) out.push({ i: m.index, v: d1 }); }
+  re = /(\d{1,2})\s*月\s*(\d{1,2})\s*日/g;
+  while ((m = re.exec(line))) {
+    if (out.some(function (o) { return Math.abs(o.i - m.index) < 8; })) continue;
+    var y = inferYear(+m[1], +m[2]), d2 = mkDate(y, +m[1], +m[2]); if (d2) out.push({ i: m.index, v: d2 });
+  }
+  re = /(\d{1,2})\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?,?\s*(\d{4})?/gi;
+  while ((m = re.exec(line))) {
+    var mo = MONTHS_EN[m[2].toUpperCase()], yy = m[3] ? +m[3] : inferYear(mo, +m[1]), d3 = mkDate(yy, mo, +m[1]); if (d3) out.push({ i: m.index, v: d3 });
+  }
+  re = /(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{1,2})(?:\s*,?\s*(\d{4}))?/gi;
+  while ((m = re.exec(line))) {
+    var mo2 = MONTHS_EN[m[1].toUpperCase()], yy2 = m[3] ? +m[3] : inferYear(mo2, +m[2]), d4 = mkDate(yy2, mo2, +m[2]);
+    if (d4 && !out.some(function (o) { return Math.abs(o.i - m.index) < 8; })) out.push({ i: m.index, v: d4 });
+  }
+  re = /(?:^|[^\d\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/g;
+  while ((m = re.exec(line))) {
+    var d5 = mkDate(inferYear(+m[1], +m[2]), +m[1], +m[2]);
+    if (d5 && !out.some(function (o) { return Math.abs(o.i - m.index) < 8; })) out.push({ i: m.index, v: d5 });
+  }
+  out.sort(function (a, b) { return a.i - b.i; });
+  return out;
+}
+function airportsIn(text) {
+  var toks = text.split(/[\s→\->＞〜~\/,、()（）\[\]【】:：・]+/), found = [];
+  toks.forEach(function (t) {
+    if (!t || t.length < 2 || FLIGHT_RE.test(t) || /^\d+$/.test(t)) return;
+    var a = resolveAirport(t);
+    if (a && (!found.length || found[found.length - 1].code !== a.code)) found.push(a);
+  });
+  return found;
+}
+function parseReservation(raw) {
+  var text = z2h(raw).replace(/\r/g, ''), lines = text.split('\n'), res = [];
+  var fre = /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})(?![0-9A-Za-z])/g;
+  var hits = [];
+  lines.forEach(function (ln, li) {
+    var m; fre.lastIndex = 0;
+    var up = ln.toUpperCase() === ln || /[A-Z]/.test(ln) ? ln : '';
+    while ((m = fre.exec(ln))) {
+      var pre = m[1], no = pre + m[2];
+      var known = AIRLINES[pre] || (/^[A-Z]{2}$/.test(pre) && m[2].length >= 2);
+      if (!known || /^(\d)/.test(pre)) continue;
+      if (/^(TEL|FAX|NO|ID|PM|AM|ST|ND|RD|TH)$/.test(pre)) continue;
+      hits.push({ no: no, li: li, pos: m.index });
+    }
+  });
+  hits.forEach(function (h0, k) {
+    var nextLi = k + 1 < hits.length ? hits[k + 1].li : lines.length;
+    var endLi = nextLi > h0.li ? nextLi : h0.li + 1;
+    var seg = lines.slice(h0.li, endLi).join('\n');
+    var dates = findDates(lines[h0.li]), date = dates.length ? dates[0].v : '';
+    if (!date) { for (var q = h0.li - 1; q >= 0 && !date; q--) { var dd = findDates(lines[q]); if (dd.length) date = dd[dd.length - 1].v; } }
+    if (!date) { var ds = findDates(seg); if (ds.length) date = ds[0].v; }
+    var times = (seg.match(/(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g) || []).map(function (t) { return t.replace(/^[^\d]/, ''); });
+    var segNoNo = seg;
+    hits.forEach(function (hh) { segNoNo = segNoNo.split(hh.no.slice(0, 2)).join('\u0001').replace(new RegExp('\u0001\\s?' + hh.no.slice(2) + '(?!\\d)', 'g'), ' ').split('\u0001').join(hh.no.slice(0, 2)); });
+    var aps = airportsIn(segNoNo);
+    res.push({ on: true, date: date, no: h0.no, from: aps[0] ? aps[0].code : '', to: aps[1] ? aps[1].code : '', dep: times[0] ? pad(+times[0].split(':')[0]) + ':' + times[0].split(':')[1] : '', arr: times[1] ? pad(+times[1].split(':')[0]) + ':' + times[1].split(':')[1] : '' });
+  });
+  var seen = {};
+  return res.filter(function (r) { var k = r.date + '|' + r.no + '|' + r.from + r.to; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 30);
+}
+var rsv = { rows: [] };
+function rsvMsg(t, kind) { var m = $('rsvMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); }
+function existingFlight(date, no) {
+  var n = String(no).replace(/\s/g, '').toUpperCase();
+  return state.events.some(function (e) { return flightsOf(e, date).some(function (f) { return String(f.no).replace(/\s/g, '').toUpperCase() === n; }); });
+}
+function renderRsv() {
+  var box = $('rsvList'); box.textContent = '';
+  $('rsvPrevHead').hidden = $('rsvAddWrap').hidden = !rsv.rows.length;
+  rsv.rows.forEach(function (r, i) {
+    var row = h('div', { class: 'rsvrow' });
+    var ck = document.createElement('input'); ck.type = 'checkbox'; ck.className = 'rsvck'; ck.checked = r.on; ck.setAttribute('aria-label', '追加する');
+    ck.addEventListener('change', function () { r.on = ck.checked; });
+    row.append(ck);
+    [['date', '日付 2027-03-05', 'date'], ['no', '便名', 'no'], ['from', '出発空港', 'from'], ['to', '到着空港', 'to'], ['dep', '出発 09:00', 'dep'], ['arr', '到着 12:00', 'arr']].forEach(function (f, j) {
+      var inp = document.createElement('input'); inp.type = 'text'; inp.value = r[f[2]]; inp.placeholder = f[1]; inp.setAttribute('aria-label', f[1]); inp.autocomplete = 'off';
+      inp.addEventListener('input', function () { r[f[2]] = inp.value.trim(); });
+      row.append(inp);
+    });
+    var warn = [];
+    if (!parse(r.date)) warn.push('日付を YYYY-MM-DD で入力してください');
+    if (r.date && existingFlight(r.date, r.no)) warn.push('同じ日・同じ便名がすでにあります(チェックを外してあります)');
+    if (warn.length) { row.append(h('div', { class: 'rsvwarn', text: warn.join(' / ') })); }
+    box.append(row);
+  });
+}
+function doParseRsv() {
+  var t = $('rsvText').value;
+  if (!t.trim()) { rsvMsg('予約の文章を貼り付けてください。', 'err'); return; }
+  rsv.rows = parseReservation(t);
+  rsv.rows.forEach(function (r) { if (r.date && existingFlight(r.date, r.no)) r.on = false; });
+  if (!rsv.rows.length) rsvMsg('便名(JL9 など)を見つけられませんでした。便名が書かれた部分を貼り付けてください。', 'err');
+  else rsvMsg(rsv.rows.length + '便を読み取りました。日付や空港が違っていないか確認してから追加してください。');
+  renderRsv();
+}
+async function doAddRsv() {
+  var rows = rsv.rows.filter(function (r) { return r.on; }), bad = rows.filter(function (r) { return !parse(r.date) || !r.no; });
+  if (!rows.length) { rsvMsg('追加する便にチェックを入れてください。', 'err'); return; }
+  if (bad.length) { rsvMsg('日付(YYYY-MM-DD)と便名が必要です。赤い表示の行を直してください。', 'err'); return; }
+  var n = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i], f = cleanFlight({ no: r.no.toUpperCase().replace(/\s/g, ''), from: r.from, dep: r.dep, to: r.to, arr: r.arr }), fl = {};
+    fl[r.date] = [f];
+    await persist(null, { date: r.date, endDate: r.date, title: (f.no + ' ' + (f.from || '?') + '→' + (f.to || '?')).slice(0, 80), note: '予約から取り込み', cat: 'travel', dayNotes: {}, flights: fl, createdAt: Date.now() + i });
+    n++;
+  }
+  render();
+  rsv.rows = []; renderRsv(); $('rsvText').value = '';
+  rsvMsg(n + '便をカレンダーに追加しました。');
+}
+function openRsv() { $('rsvScrim').hidden = false; rsvMsg(''); setTimeout(function () { $('rsvText').focus({ preventScroll: true }); }, 0); }
+function closeRsv() { $('rsvScrim').hidden = true; }
+$('rsvBtn').addEventListener('click', openRsv);
+$('rsvBtn2').addEventListener('click', openRsv);
+$('rsvClose').addEventListener('click', closeRsv);
+$('rsvParse').addEventListener('click', doParseRsv);
+$('rsvAdd').addEventListener('click', doAddRsv);
+$('rsvPaste').addEventListener('click', async function () {
+  try { var t = await navigator.clipboard.readText(); if (t) { $('rsvText').value = t; doParseRsv(); } else rsvMsg('クリップボードが空です。', 'err'); }
+  catch (e) { rsvMsg('貼り付けできませんでした。入力欄を長押しして「ペースト」を選んでください。', 'err'); }
+});
+$('rsvScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('rsvScrim')) closeRsv(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('rsvScrim').hidden) { closeRsv(); ev.stopImmediatePropagation(); } }, true);
+
 function refreshYearColors() {
   render();
   if (!$('trScrim').hidden && tr.tab === 'map' && tr.R) renderMap(false);
