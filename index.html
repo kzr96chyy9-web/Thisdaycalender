@@ -625,12 +625,14 @@ button.row:hover { background: var(--fill); }
     </div>
     <div class="dayhelp">予約確認メールや予約画面の文字を貼り付け</div>
     <div class="list"><div class="aprow"><textarea id="rsvText" placeholder="例:&#10;2027/03/05 JL9 羽田 09:00 → 那覇 12:00&#10;(メールの本文をそのまま貼り付けられます)" autocomplete="off"></textarea>
-      <div class="bkbtns"><button type="button" id="rsvParse" class="btn">読み取る</button><button type="button" id="rsvPaste" class="btn">貼り付け</button></div></div></div>
+      <div class="bkbtns"><button type="button" id="rsvParse" class="btn">読み取る</button><button type="button" id="rsvPaste" class="btn">貼り付け</button><button type="button" id="rsvImg" class="btn">画像から読み取る</button></div>
+      <input type="file" id="rsvFile" accept="image/*" hidden>
+      <div id="rsvOcrNote" class="fltnote">画像は端末の中で文字に変換します(画像は送信しません)。初回だけ、読み取り用のデータ(十数MB)をインターネットから取得します。</div></div></div>
     <p id="rsvMsg" class="msg" role="status"></p>
     <div id="rsvPrevHead" class="dayhelp" hidden>読み取った便(内容は直せます。チェックした便を追加します)</div>
     <div class="list" id="rsvList"></div>
     <div id="rsvAddWrap" class="bkbtns" style="padding:8px 12px" hidden><button type="button" id="rsvAdd" class="btn">カレンダーに追加</button></div>
-    <p class="msg">写真やスクリーンショットは、この画面では文字として読み取れません。画像の場合は、文字をコピーして貼り付けるか、チャットでClaudeに画像を送ってください。今日以降の便は「搭乗予定」の輪で表示し、搭乗済みの集計には入れません。</p>
+    <p class="msg">画像の読み取りは間違えやすいため、iPhoneの「テキスト認識」(画像の文字を長押ししてコピー)で貼り付けるほうが正確です。今日以降の便は「搭乗予定」の輪で表示し、搭乗済みの集計には入れません。</p>
   </div>
 </div>
 <div id="ycScrim" class="scrim" hidden>
@@ -3865,6 +3867,83 @@ async function doAddRsv() {
   rsv.rows = []; renderRsv(); $('rsvText').value = '';
   rsvMsg(n + '便をカレンダーに追加しました。');
 }
+
+/* 画像から読み取り(OCR): Tesseract.js を初回だけ読み込む。画像は端末の外へ送らない */
+var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+function loadTess() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return new Promise(function (res, rej) {
+    var sc = document.createElement('script'); sc.src = TESS_URL; sc.async = true;
+    sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error('load')); };
+    sc.onerror = function () { rej(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+}
+function imageToCanvas(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var w = img.naturalWidth, hgt = img.naturalHeight, sc = 1800 / Math.max(w, 1);
+      if (sc > 2) sc = 2;
+      if (w * sc > 2400) sc = 2400 / w;
+      if (hgt * sc > 6000) sc = 6000 / hgt;
+      var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(hgt * sc));
+      var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      /* 白黒に近づけて文字を読みやすくする(暗い画面は反転) */
+      try {
+        var id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data, sum = 0, n = d.length / 4, i;
+        for (i = 0; i < d.length; i += 4) { var g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = g; sum += g; }
+        var inv = sum / n < 110;
+        for (i = 0; i < d.length; i += 4) { var v = inv ? 255 - d[i] : d[i]; v = Math.max(0, Math.min(255, (v - 40) * 1.35)); d[i] = d[i + 1] = d[i + 2] = v; }
+        cx.putImageData(id, 0, 0);
+      } catch (e) {}
+      res(cv);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+function cleanOcr(t) {
+  var cjk = '[\\u3000-\\u30ff\\u3400-\\u9fff\\uff00-\\uffef]';
+  return String(t).replace(new RegExp('(' + cjk + ')[ \\t]+(?=' + cjk + ')', 'g'), '$1')
+    .replace(/[|｜¦]/g, ' ').replace(/[ \t]+/g, ' ').replace(/(\d)\s*[.．]\s*(\d{2})(?!\d)/g, function (m, a, b) { return +a < 24 && +b < 60 ? a + ':' + b : m; });
+}
+var ocrBusy = false;
+async function doOcr(file) {
+  if (!file || ocrBusy) return;
+  ocrBusy = true; $('rsvImg').disabled = true;
+  var worker = null;
+  try {
+    rsvMsg('文字の読み取りを準備しています…(初回は時間がかかります)');
+    var T = await loadTess();
+    var cv = await imageToCanvas(file);
+    worker = await T.createWorker('jpn+eng', 1, {
+      logger: function (m) {
+        if (!m || !m.status) return;
+        var pc = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
+        var label = m.status === 'recognizing text' ? '文字を読み取り中' : /load|init/.test(m.status) ? '読み取り用データを準備中' : '処理中';
+        rsvMsg(label + pc);
+      }
+    });
+    var r = await worker.recognize(cv);
+    var text = cleanOcr(r && r.data ? r.data.text : '');
+    if (!text.trim()) { rsvMsg('文字を読み取れませんでした。画面全体がはっきり写った画像で試してください。', 'err'); return; }
+    $('rsvText').value = text;
+    doParseRsv();
+    if (rsv.rows.length) rsvMsg(rsv.rows.length + '便を読み取りました。画像からの読み取りは間違えやすいので、日付・便名・空港・時刻を必ず確認してください。');
+    else rsvMsg('便名を見つけられませんでした。読み取った文字を入力欄に入れたので、直してから「読み取る」を押せます。', 'err');
+  } catch (e) {
+    rsvMsg(e && e.message === 'load' ? '読み取り用のプログラムを取得できませんでした。インターネットに接続して、もう一度お試しください(初回のみ必要です)。' : '画像の読み取りに失敗しました。通信状態を確認して、もう一度お試しください。', 'err');
+  } finally {
+    try { if (worker) await worker.terminate(); } catch (e) {}
+    ocrBusy = false; $('rsvImg').disabled = false; $('rsvFile').value = '';
+  }
+}
+$('rsvImg').addEventListener('click', function () { $('rsvFile').click(); });
+$('rsvFile').addEventListener('change', function () { if (this.files && this.files[0]) doOcr(this.files[0]); });
+
 function openRsv() { $('rsvScrim').hidden = false; rsvMsg(''); setTimeout(function () { $('rsvText').focus({ preventScroll: true }); }, 0); }
 function closeRsv() { $('rsvScrim').hidden = true; }
 $('rsvBtn').addEventListener('click', openRsv);
