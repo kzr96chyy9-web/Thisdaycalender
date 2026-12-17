@@ -1,5 +1,5 @@
 /* フライトカレンダー: オフライン用キャッシュ。アプリの内容を更新したときは CACHE の番号を上げてください。 */
-var CACHE = 'konohi-calendar-v26';
+var CACHE = 'konohi-calendar-v28';
 var ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {

@@ -384,6 +384,13 @@ button.row:hover { background: var(--fill); }
 .rsvrow .rsvck { grid-row: span 2; width: 22px; height: 22px; }
 .rsvrow .rsvwarn { grid-column: 2 / 4; font-size: 12px; color: var(--accent); }
 #rsvText { width: 100%; box-sizing: border-box; min-height: 130px; font: inherit; font-size: 14px; padding: 10px; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background: var(--surface); color: var(--fg); resize: vertical; }
+.sth { display: grid; grid-template-columns: 46px 1fr auto; gap: 2px 10px; padding: 9px 14px; align-items: baseline; border-top: 1px solid rgba(128,128,128,.18); }
+.sth:first-child { border-top: 0; }
+.sth .no { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
+.sth .dt { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.sth .fl { color: var(--muted); font-size: 13px; }
+.sth .rt { grid-column: 2 / 4; font-size: 14px; }
+.sth .sb { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
 .ycrow { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
 .ycrow .ycy { font-weight: 700; min-width: 54px; }
 .ycsw { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 200px; }
@@ -575,8 +582,17 @@ button.row:hover { background: var(--fill); }
       <div class="strow"><span>直近の搭乗</span><span id="stLast">-</span></div>
     </div>
     <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button><button type="button" id="ycOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">搭乗日の色を年ごとに変える(カレンダーと地図で共通)</button></div>
-    <div class="dayhelp">年ごとの搭乗実績</div>
-    <div class="list" id="stYears"></div>
+    <div class="trtabs"><span class="seg" id="stViewSeg" role="group" aria-label="搭乗実績の表示">
+      <button type="button" data-sv="years" aria-pressed="true">年ごと</button>
+      <button type="button" data-sv="all" aria-pressed="false">過去からの一覧</button>
+    </span></div>
+    <div id="stYearsWrap"><div class="dayhelp">年ごとの搭乗実績</div>
+    <div class="list" id="stYears"></div></div>
+    <div id="stAllWrap" hidden>
+      <div class="dayhelp" id="stAllHead">搭乗した便の一覧</div>
+      <div class="bkbtns" style="padding:0 12px 8px"><button type="button" id="stSort" class="btn">新しい順にする</button></div>
+      <div class="list" id="stAll"></div>
+    </div>
     <p id="stCover" class="msg"></p>
     <p class="msg">登録された搭乗便を1便＝1回として数えています。今日以降の予定とサンプルの予定は含みません。便の登録がなく、日ごとのメモに便名だけを書いた日は、便名の数を回数に数えます(区間マイル・時間には含まれません)。</p>
     <p class="msg">区間マイルは、IATA(国際航空運送協会)のTPM(Ticketed Point Mileage)と同じ考え方で算出しています。出発地と到着地の都市間の大圏距離を、1区間ごとに整数のマイル(法定マイル)で数え、往復でも同じ値になります。東京(羽田・成田)や大阪(伊丹・関西・神戸)のように複数の空港がある都市は、どの空港でも同じ区間マイルになります。kmはマイルから換算した値です。</p>
@@ -605,7 +621,9 @@ button.row:hover { background: var(--fill); }
       <div class="trcolor"><span>線の色分け</span><span class="seg" id="trColorSeg" role="group" aria-label="ルート線の色分け">
         <button type="button" data-cb="year" aria-pressed="true">年ごと</button>
         <button type="button" data-cb="route" aria-pressed="false">区間ごと</button>
+        <button type="button" data-cb="dep" aria-pressed="false">出発空港ごと</button>
       </span></div>
+      <div id="trDepLeg" class="yleg" role="group" aria-label="出発空港の色(タップで色を変更)" hidden></div>
       <div class="trmap">
         <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
         <div class="trctl">
@@ -639,6 +657,17 @@ button.row:hover { background: var(--fill); }
     <div class="list" id="rsvList"></div>
     <div id="rsvAddWrap" class="bkbtns" style="padding:8px 12px" hidden><button type="button" id="rsvAdd" class="btn">カレンダーに追加</button></div>
     <p class="msg">画像の読み取りは間違えやすいため、iPhoneの「テキスト認識」(画像の文字を長押ししてコピー)で貼り付けるほうが正確です。今日以降の便は「搭乗予定」の輪で表示し、搭乗済みの集計には入れません。</p>
+  </div>
+</div>
+<div id="dcScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dcTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="dcTitle">出発空港の色</h2>
+      <button type="button" id="dcClose" class="textbtn strong r">完了</button>
+    </div>
+    <div class="dayhelp">地図の「出発空港ごと」で使う色です。その空港から出発した便の線がこの色になります。</div>
+    <div class="list" id="dcList"></div>
   </div>
 </div>
 <div id="ycScrim" class="scrim" hidden>
@@ -1016,6 +1045,17 @@ function cleanYC(o) {
 var YEAR_COLORS = (function () { try { return cleanYC(JSON.parse(localStorage.getItem(YC_KEY) || '{}')); } catch (e) { return {}; } })();
 var ycOn = (function () { try { return localStorage.getItem(YC_ON_KEY) !== '0'; } catch (e) { return true; } })();
 function saveYC() { try { localStorage.setItem(YC_KEY, JSON.stringify(YEAR_COLORS)); localStorage.setItem(YC_ON_KEY, ycOn ? '1' : '0'); } catch (e) {} }
+/* 出発空港ごとの色(地図の「出発空港ごと」の線色)。変更した空港だけ保存。未設定は出発回数の多い順に12色を使う */
+var DC_KEY = 'konohi-calendar-depcolors-v1';
+function cleanDC(o) {
+  var r = {};
+  if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).forEach(function (k) {
+    if (/^[A-Za-z0-9_\-]{2,12}$/.test(k) && typeof o[k] === 'string' && /^#[0-9a-f]{6}$/i.test(o[k])) r[k.toUpperCase()] = o[k].toUpperCase();
+  });
+  return r;
+}
+var DEP_COLORS = (function () { try { return cleanDC(JSON.parse(localStorage.getItem(DC_KEY) || '{}')); } catch (e) { return {}; } })();
+function saveDC() { try { localStorage.setItem(DC_KEY, JSON.stringify(DEP_COLORS)); } catch (e) {} }
 var byCache = null;
 function boardYears() {
   if (byCache) return byCache;
@@ -2111,7 +2151,8 @@ function buildBackup() {
     count: list.length,
     events: list,
     airports: CUSTOM_APS.map(function (c) { return Object.assign({}, c, { aliases: (c.aliases || []).slice() }); }),
-    yearColors: Object.assign({}, YEAR_COLORS)
+    yearColors: Object.assign({}, YEAR_COLORS),
+    depColors: Object.assign({}, DEP_COLORS)
   };
 }
 function backupFile() {
@@ -2229,7 +2270,8 @@ function loadBackupText(text, name) {
   if (!items.length && !aps.length) { bkMsg('読み込める予定が見つかりませんでした。', 'err'); renderBk(); return; }
   var apNew = aps.filter(function (c) { return !CUSTOM_APS.some(function (x) { return JSON.stringify(x) === JSON.stringify(c); }); });
   var ycIn = (!Array.isArray(json) && json.yearColors) ? cleanYC(json.yearColors) : null;
-  bk.pending = { yc: ycIn && Object.keys(ycIn).length ? ycIn : null, name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
+  var dcIn = (!Array.isArray(json) && json.depColors) ? cleanDC(json.depColors) : null;
+  bk.pending = { dc: dcIn && Object.keys(dcIn).length ? dcIn : null, yc: ycIn && Object.keys(ycIn).length ? ycIn : null, name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
   renderBk();
 }
 function onPickFile(file) {
@@ -2306,6 +2348,7 @@ async function applyImport(mode) {
       saveCustomAirports(); rebuildAirportData();
       apMsgText = ' 追加した空港は' + CUSTOM_APS.length + '件になりました。';
     }
+    if (p.dc) { DEP_COLORS = mode === 'replace' ? Object.assign({}, p.dc) : Object.assign(DEP_COLORS, p.dc); saveDC(); }
     if (p.yc) { YEAR_COLORS = mode === 'replace' ? Object.assign({}, p.yc) : Object.assign(YEAR_COLORS, p.yc); saveYC(); }
     bk.pending = null;
     bk.confirmReplace = false;
@@ -2657,7 +2700,8 @@ function legCount(e, date) {
 }
 function calcBoarding() {
   var legs = collectLegs();
-  var R = { dates: legs.map(function (l) { return l.date; }), total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
+  legs.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  var R = { legs: legs, dates: legs.map(function (l) { return l.date; }), total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
   var byYear = {}, dates = {};
   function unknown(t) { t = String(t).trim(); R.unknown[t] = (R.unknown[t] || 0) + 1; }
   legs.forEach(function (l) {
@@ -2734,6 +2778,7 @@ function renderStats() {
     }
   }
   $('stCover').textContent = cover.join(' ');
+  renderStAll(b);
 
   var box = $('stYears');
   box.textContent = '';
@@ -2765,6 +2810,39 @@ function renderStats() {
     box.append(row('', [cell(r.y + '年'), bar, cell(String(r.n), 'stn'), cell(String(r.cum), 'stn'), cell(sub, 'sub')]));
   });
 }
+var stAllDesc = false;
+function renderStAll(b) {
+  var box = $('stAll');
+  box.textContent = '';
+  $('stAllHead').textContent = '搭乗した便の一覧(' + b.total + '便・' + (stAllDesc ? '新しい順' : '古い順') + ')';
+  $('stSort').textContent = stAllDesc ? '古い順にする' : '新しい順にする';
+  if (!b.legs.length) { box.append(h('div', { class: 'strow', text: 'まだ搭乗実績がありません。' })); return; }
+  var items = b.legs.map(function (l, i) { return { l: l, n: i + 1 }; });
+  if (stAllDesc) items.reverse();
+  items.forEach(function (it) {
+    var l = it.l, dot = h('i', { class: 'tryd' });
+    dot.style.background = yearColor(l.y);
+    var fromT = l.a ? l.a.name + ' ' + l.a.code : (l.fromRaw || '?'), toT = l.b ? l.b.name + ' ' + l.b.code : (l.toRaw || '?');
+    var sub = [];
+    if (l.mi) sub.push(fmtInt(l.mi) + ' マイル');
+    if (l.min !== null && l.min !== undefined) sub.push(fmtDur(l.min) + (l.auto ? '(自動)' : ''));
+    var air = AIRLINES[l.air] || '';
+    var row = h('div', { class: 'sth' },
+      h('span', { class: 'no', text: String(it.n) }),
+      h('span', { class: 'dt' }, ycOn ? dot : document.createTextNode(''), document.createTextNode(jpDate(l.date))),
+      h('span', { class: 'fl', text: (l.no || '') + (air ? ' ' + air : '') }));
+    row.append(h('span', { class: 'rt', text: l.hasRoute || l.fromRaw || l.toRaw ? fromT + ' → ' + toT : '(区間の入力なし)' }));
+    if (sub.length) row.append(h('span', { class: 'sb', text: sub.join(' ・ ') }));
+    box.append(row);
+  });
+}
+function setStView(v) {
+  Array.prototype.forEach.call(document.querySelectorAll('#stViewSeg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sv') === v)); });
+  $('stYearsWrap').hidden = v !== 'years';
+  $('stAllWrap').hidden = v !== 'all';
+}
+Array.prototype.forEach.call(document.querySelectorAll('#stViewSeg button'), function (b) { b.addEventListener('click', function () { setStView(b.getAttribute('data-sv')); }); });
+$('stSort').addEventListener('click', function () { stAllDesc = !stAllDesc; renderStats(); });
 function openSt() {
   $('stScrim').hidden = false;
   renderStats();
@@ -3422,7 +3500,7 @@ function routeColorMap(legs) {
 }
 /* ルート線を曲線にする: 2地点を結ぶ線を、進行方向に関係なく「北(上)側」にふくらませる。
    同じ区間は行きも帰りも同じ線になり、別の区間とは重なりにくくなる。長い区間ほどふくらみは相対的に控えめ */
-function curvePath(pts, dx) {
+function curvePath(pts, dx, directed) {
   var q = [], prev = null, off = 0;
   pts.forEach(function (p) {
     var lon = p[0];
@@ -3432,7 +3510,7 @@ function curvePath(pts, dx) {
   var n = q.length - 1, a = q[0], b = q[n], cx = b[0] - a[0], cy = b[1] - a[1], L = Math.hypot(cx, cy);
   if (L < 1e-6) return linePath(pts, dx, true);
   var nx = -cy / L, ny = cx / L;
-  if (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0)) { nx = -nx; ny = -ny; }
+  if (!directed && (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0))) { nx = -nx; ny = -ny; }
   var amp = L * 0.15 / (1 + L / 260), d = '';
   q.forEach(function (m, i) {
     var t = n ? i / n : 0, w = Math.sin(Math.PI * t) * amp;
@@ -3440,22 +3518,76 @@ function curvePath(pts, dx) {
   });
   return d;
 }
+/* 出発空港: 出発回数(全期間・全範囲)の多い順 */
+function depStats() {
+  var cnt = {}, ap = {};
+  tr.legs.forEach(function (l) { if (l.hasRoute) { cnt[l.a.code] = (cnt[l.a.code] || 0) + 1; ap[l.a.code] = l.a; } });
+  var codes = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
+  return { codes: codes, cnt: cnt, ap: ap };
+}
+function depColor(code) {
+  var c = String(code).toUpperCase();
+  if (DEP_COLORS[c]) return DEP_COLORS[c];
+  var i = depStats().codes.indexOf(code);
+  return ROUTE_COLORS[Math.max(0, i) % ROUTE_COLORS.length];
+}
+function renderDepLeg() {
+  var box = $('trDepLeg');
+  box.textContent = '';
+  if (tr.colorBy !== 'dep') { box.hidden = true; return; }
+  var st = depStats(), shown = {};
+  visibleLegs().forEach(function (l) { if (l.hasRoute) shown[l.a.code] = 1; });
+  var codes = st.codes.filter(function (c) { return shown[c]; });
+  if (!codes.length) { box.hidden = true; return; }
+  codes.forEach(function (c) {
+    var i = h('i', { class: 'tryd' }); i.style.background = depColor(c);
+    box.append(h('button', { type: 'button', 'aria-label': st.ap[c].name + 'の色を変える', onclick: openDc }, i, document.createTextNode(st.ap[c].name + ' ' + c)));
+  });
+  box.hidden = false;
+}
+function renderDc() {
+  var box = $('dcList'); box.textContent = '';
+  var st = depStats();
+  if (!st.codes.length) { box.append(h('p', { class: 'msg', text: '出発空港がわかる搭乗の記録がまだありません。' })); return; }
+  st.codes.forEach(function (c) {
+    var cur = depColor(c), row = h('div', { class: 'ycrow' }), sw = h('span', { class: 'ycsw' });
+    row.append(h('span', { class: 'ycy', style: 'min-width:92px', text: st.ap[c].name + ' ' + c }));
+    ROUTE_COLORS.forEach(function (col) {
+      var b = h('button', { type: 'button', class: 'ycb', 'aria-label': st.ap[c].name + 'の色を' + col + 'にする', 'aria-pressed': String(col.toUpperCase() === cur.toUpperCase()) });
+      b.style.background = col;
+      b.addEventListener('click', function () { DEP_COLORS[c.toUpperCase()] = col.toUpperCase(); saveDC(); refreshDc(); });
+      sw.append(b);
+    });
+    row.append(sw);
+    var inp = document.createElement('input'); inp.type = 'color'; inp.value = cur.toLowerCase(); inp.setAttribute('aria-label', st.ap[c].name + 'の好きな色');
+    inp.addEventListener('change', function () { DEP_COLORS[c.toUpperCase()] = inp.value.toUpperCase(); saveDC(); refreshDc(); });
+    row.append(inp);
+    if (DEP_COLORS[c.toUpperCase()]) row.append(h('button', { type: 'button', class: 'textbtn', text: '初期色', onclick: function () { delete DEP_COLORS[c.toUpperCase()]; saveDC(); refreshDc(); } }));
+    box.append(row);
+  });
+}
+function refreshDc() { renderDc(); drawArcs(); renderDepLeg(); }
+function openDc() { $('dcScrim').hidden = false; renderDc(); }
+function closeDc() { $('dcScrim').hidden = true; }
+$('dcClose').addEventListener('click', closeDc);
+$('dcScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('dcScrim')) closeDc(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('dcScrim').hidden) { closeDc(); ev.stopImmediatePropagation(); } }, true);
 function drawArcs() {
   var g = $('trArcs');
   if (!g) return;
   g.textContent = '';
-  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', rc = byRoute ? routeColorMap(vis) : null, groups = {};
+  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {};
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var pk = pairKey(l), k = (byRoute ? '' : l.y + '|') + pk;
+    var pk = pairKey(l), k = byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk;
     (groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, n: 0 })).n++;
   });
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
     var pts = gcPoints(o.a, o.b), d = '';
-    ARC_COPIES.forEach(function (dx) { d += curvePath(pts, dx); });
+    ARC_COPIES.forEach(function (dx) { d += curvePath(pts, dx, byDep); });
     var wpx = 2; /* 線の太さは搭乗回数によらず一定 */
-    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byRoute ? rc[o.pk] : yearColor(o.y), 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
+    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y)), 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
   });
 }
 function drawPoints() {
@@ -3501,6 +3633,7 @@ function renderMap(refit) {
   drawLand();
   drawPref();
   renderYearChips();
+  renderDepLeg();
   drawArcs();
   if (refit) fitView(); else { clip.ok = false; applyView(); }
   var vis = visibleLegs(), drawn = vis.filter(function (l) { return l.hasRoute; }).length;
@@ -3511,7 +3644,7 @@ function renderMap(refit) {
   }
   if (!tr.legs.length) parts.push('搭乗実績がまだありません。予定に搭乗便(区間)を登録すると、ここにルートが描かれます。');
   else {
-    parts.push(drawn + '便のルートを表示しています。空港の点をタップすると回数が出ます。' + (tr.colorBy === 'route' ? '線の色は区間ごと(よく乗った区間から順に12色)です。' : '線の色は年ごとです(12色を順に使います)。'));
+    parts.push(drawn + '便のルートを表示しています。空港の点をタップすると回数が出ます。' + (tr.colorBy === 'route' ? '線の色は区間ごと(よく乗った区間から順に12色)です。' : tr.colorBy === 'dep' ? '線の色は出発空港ごとです。色の凡例をタップすると変えられます。行きと帰りは別の線(色)で、向きによって反対側にふくらみます。' : '線の色は年ごとです(12色を順に使います)。'));
     if (drawn < vis.length) {
       parts.push('区間(出発地・到着地)が分からない便が' + (vis.length - drawn) + '便あり、地図には出ていません。');
       var unk = {};
