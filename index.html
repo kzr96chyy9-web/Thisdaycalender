@@ -630,6 +630,7 @@ button.row:hover { background: var(--fill); }
       </span></div>
       <div class="trcolor"><span>飛行機の動き</span><span class="seg" id="trFlySeg" role="group" aria-label="路線に沿って飛行機が移動する動き">
         <button type="button" data-fs="0" aria-pressed="false">なし</button>
+        <button type="button" data-fs="4" aria-pressed="false">超低速</button>
         <button type="button" data-fs="1" aria-pressed="false">低速</button>
         <button type="button" data-fs="2" aria-pressed="true">中速</button>
         <button type="button" data-fs="3" aria-pressed="false">高速</button>
@@ -3294,7 +3295,7 @@ function buildBase() {
   svg.textContent = '';
   svg.append(svgEl('path', { 'class': 'trocean', d: 'M-3000,-3000H6000V' + (MAPH + 3000) + 'H-3000Z' }));
   svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' }));
-  svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trPref', display: 'none' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trRev', 'pointer-events': 'none' }), svgEl('g', { id: 'trPlay', 'pointer-events': 'none' }), svgEl('g', { id: 'trFly', 'pointer-events': 'none' }), svgEl('g', { id: 'trPts' }));
+  svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trPref', display: 'none' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trRev', 'pointer-events': 'none' }), svgEl('g', { id: 'trPlay', 'pointer-events': 'none' }), svgEl('g', { id: 'trDye', 'pointer-events': 'none' }), svgEl('g', { id: 'trFly', 'pointer-events': 'none' }), svgEl('g', { id: 'trPts' }));
   tr.baseBuilt = true;
 }
 /* ---- 日本国内版の都道府県 ----
@@ -3537,9 +3538,9 @@ function polyPath(poly, dx) {
   return d;
 }
 /* ---- 路線に沿って点が移動する動き ---- */
-var FLY_KEY = 'konohi-calendar-fly-speed', FLY_RATE = [0, 0.5, 1, 2];
+var FLY_KEY = 'konohi-calendar-fly-speed', FLY_RATE = [0, 0.5, 1, 2, 0.25];
 tr.flySpeed = (function () {
-  try { var v = localStorage.getItem(FLY_KEY); if (v !== null && /^[0-3]$/.test(v)) return +v; } catch (e) {}
+  try { var v = localStorage.getItem(FLY_KEY); if (v !== null && /^[0-4]$/.test(v)) return +v; } catch (e) {}
   return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 2;
 })();
 tr.fly = { items: [], raf: 0, clock: 0, last: 0 };
@@ -3547,7 +3548,7 @@ tr.play = { on: false, started: false, seq: [], start: 0, idx: 0, el: 0, last: 0
 function buildFly(items) {
   var g = $('trFly');
   if (!g) return;
-  g.textContent = '';
+  g.textContent = ''; if ($('trDye')) $('trDye').textContent = '';
   tr.fly.items = items.slice(0, 120).map(function (it, i) {
     function prep(poly) {
       var cum = [0], len = 0, minx = 1e9, maxx = -1e9;
@@ -3580,34 +3581,60 @@ function startFly() {
 function stopFly() {
   if (tr.fly.raf) cancelAnimationFrame(tr.fly.raf);
   tr.fly.raf = 0;
-  var g = $('trFly'); if (g) g.setAttribute('display', tr.flySpeed ? '' : 'none');
+  var on = tr.flySpeed ? '' : 'none';
+  ['trFly', 'trDye'].forEach(function (id) { var g = $(id); if (g) g.setAttribute('display', on || ''); if (g && on) g.setAttribute('display', 'none'); });
+  applyArcDim();
 }
-/* 1本の線を動く飛行機は常に1機。行き帰りの両方がある線では、1往復ごとに向きを交代する */
+/* 飛行の動きがあるときは元の線をうすくして、飛行機が通った部分だけを濃く染めていく */
+function applyArcDim() {
+  var a = $('trArcs');
+  if (!a) return;
+  if (tr.play && tr.play.started) a.setAttribute('opacity', '0.18');
+  else if (tr.flySpeed) a.setAttribute('opacity', '0.28');
+  else a.removeAttribute('opacity');
+}
+function flyPartial(d, f, dx) {
+  var tgt = Math.min(1, f) * d.len, lo = 0, hi = d.cum.length - 1;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (d.cum[mid] <= tgt) lo = mid; else hi = mid; }
+  var seg = d.cum[hi] - d.cum[lo], u = seg > 0 ? (tgt - d.cum[lo]) / seg : 0, s = '', i;
+  for (i = 0; i <= lo; i++) s += (i ? 'L' : 'M') + fx(d.poly[i][0] + dx) + ',' + fx(d.poly[i][1]);
+  if (u > 0) s += 'L' + fx(d.poly[lo][0] + (d.poly[hi][0] - d.poly[lo][0]) * u + dx) + ',' + fx(d.poly[lo][1] + (d.poly[hi][1] - d.poly[lo][1]) * u);
+  return s;
+}
+/* 1本の線を動く飛行機は常に1機。行き帰りの両方がある線では、1往復ごとに向きを交代する。
+   飛行機の通った部分は、線の色で濃く染まっていく(到着後は次の出発まで染まったまま) */
 function flyFrame(ts) {
   tr.fly.raf = 0;
   if (!tr.flySpeed) return;
   if ($('trScrim').hidden || tr.tab !== 'map') return;
+  var gp = $('trFly'), gd = $('trDye');
   if (document.hidden) { tr.fly.last = 0; tr.fly.raf = requestAnimationFrame(flyFrame); return; }
+  if (tr.play && tr.play.started) { gp.setAttribute('display', 'none'); gd.setAttribute('display', 'none'); tr.fly.raf = requestAnimationFrame(flyFrame); return; }
   var dt = tr.fly.last ? Math.min(0.1, (ts - tr.fly.last) / 1000) : 0;
   tr.fly.last = ts;
   tr.fly.clock += dt * FLY_RATE[tr.flySpeed];
-  var g = $('trFly'), v = tr.vb, k = curK(), t = tr.fly.clock;
-  if (tr.play && tr.play.started) { g.setAttribute('display', 'none'); tr.fly.raf = requestAnimationFrame(flyFrame); return; }
-  g.removeAttribute('display');
+  var v = tr.vb, k = curK(), t = tr.fly.clock;
+  gp.removeAttribute('display'); gd.removeAttribute('display'); applyArcDim();
   tr.fly.items.forEach(function (it) {
     var cyc = it.dur + it.gap, x = t + it.ph, ci0 = Math.floor(x / cyc), p = x - ci0 * cyc, f = p / it.dur;
-    var d = it.dirs[ci0 % it.dirs.length], on = f <= 1 && d.len > 0;
+    var d = it.dirs[ci0 % it.dirs.length], flying = f <= 1 && d.len > 0, fc = Math.min(1, f);
     var ang = 0, q0 = null;
-    if (on) {
+    if (flying) {
       q0 = flyPoint(d, f);
       var e = 0.5 * k / Math.max(d.len, 1e-6) + 0.004, q1 = flyPoint(d, Math.min(1, f + e)), q2 = flyPoint(d, Math.max(0, f - e));
       ang = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]) * 180 / Math.PI;
     }
-    if (!it.el) { it.el = {}; }
+    if (!it.el) it.el = {};
+    if (!it.dye) it.dye = {};
     ARC_COPIES.forEach(function (dx, ci) {
-      var vis = on && d.maxx + dx >= v.x - 4 * k && d.minx + dx <= v.x + v.w + 4 * k, el = it.el[ci];
-      if (!vis) { if (el) el.setAttribute('display', 'none'); return; }
-      if (!el) { el = it.el[ci] = svgEl('path', { 'class': 'trplane', d: PLANE_D, stroke: it.color, fill: '#fff' }); g.append(el); }
+      var inView = d.len > 0 && d.maxx + dx >= v.x - 4 * k && d.minx + dx <= v.x + v.w + 4 * k, el = it.el[ci], dy = it.dye[ci];
+      if (!inView) { if (el) el.setAttribute('display', 'none'); if (dy) dy.setAttribute('display', 'none'); return; }
+      if (!dy) { dy = it.dye[ci] = svgEl('path', { 'class': 'trdye', fill: 'none', stroke: it.color, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); gd.append(dy); }
+      dy.removeAttribute('display');
+      dy.setAttribute('d', flyPartial(d, fc, dx));
+      dy.setAttribute('stroke-width', (2.8 * k).toFixed(3));
+      if (!flying) { if (el) el.setAttribute('display', 'none'); return; }
+      if (!el) { el = it.el[ci] = svgEl('path', { 'class': 'trplane', d: PLANE_D, stroke: it.color, fill: '#fff' }); gp.append(el); }
       el.removeAttribute('display');
       el.setAttribute('transform', 'translate(' + (q0[0] + dx).toFixed(3) + ',' + q0[1].toFixed(3) + ') rotate(' + ang.toFixed(1) + ') scale(' + (k * 1.15).toFixed(4) + ')');
     });
@@ -3641,7 +3668,7 @@ function updatePlayBtn() {
 }
 function clearPlay() {
   $('trRev').textContent = ''; $('trPlay').textContent = '';
-  $('trArcs').removeAttribute('opacity');
+  applyArcDim();
   tr.play.el = 0; tr.play.pEls = {};
 }
 function stopPlay(reset) {
@@ -3996,7 +4023,7 @@ document.querySelectorAll('#trFlySeg button').forEach(function (b) {
     tr.flySpeed = +b.getAttribute('data-fs');
     try { localStorage.setItem(FLY_KEY, String(tr.flySpeed)); } catch (e) {}
     document.querySelectorAll('#trFlySeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    if (tr.flySpeed) { $('trFly').removeAttribute('display'); startFly(); } else stopFly();
+    if (tr.flySpeed) { $('trFly').removeAttribute('display'); $('trDye').removeAttribute('display'); applyArcDim(); startFly(); } else stopFly();
   });
 });
 document.querySelectorAll('#trRegionSeg button').forEach(function (b) {
