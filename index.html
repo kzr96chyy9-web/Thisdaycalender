@@ -346,6 +346,10 @@ button.row:hover { background: var(--fill); }
 .tryears button { border: 0; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 0 12px; min-height: 30px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .tryears button[aria-pressed="true"] { background: var(--link); color: #fff; }
 .tryd { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(128, 128, 128, .55); }
+.trplay { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.trplay .btn { white-space: nowrap; min-height: 32px; padding: 0 12px; font-size: 13px; }
+.trplay input[type=range] { flex: 1; min-width: 0; }
+#trPlayInfo { margin: 0 0 8px; padding: 0 2px; font-size: 13px; }
 .trcolor { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: var(--muted); }
 .trcolor .seg button { padding: 0 12px; min-height: 26px; font-size: 12px; }
 .trmap { position: relative; border-radius: 14px; overflow: hidden; background: #0d1b2a; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
@@ -354,6 +358,7 @@ button.row:hover { background: var(--fill); }
 .trland { fill: #1f3a56; stroke: #1f3a56; stroke-linejoin: round; }
 .trgrat { fill: none; stroke: #ffffff; opacity: .08; }
 .trvis path { fill: #2f6f9f; stroke: #2f6f9f; stroke-linejoin: round; }
+.trplane { stroke-width: 1.1; stroke-linejoin: round; paint-order: stroke; vector-effect: none; }
 .trpref, .trprefvis { fill: #1f3a56; stroke: #7da3c8; stroke-width: .8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .trprefvis { fill: #3f88bf; }
 .trborder { fill: none; stroke: #6d93b8; opacity: .85; }
@@ -623,6 +628,15 @@ button.row:hover { background: var(--fill); }
         <button type="button" data-cb="route" aria-pressed="false">区間ごと</button>
         <button type="button" data-cb="dep" aria-pressed="false">出発空港ごと</button>
       </span></div>
+      <div class="trcolor"><span>飛行機の動き</span><span class="seg" id="trFlySeg" role="group" aria-label="路線に沿って飛行機が移動する動き">
+        <button type="button" data-fs="0" aria-pressed="false">なし</button>
+        <button type="button" data-fs="1" aria-pressed="false">低速</button>
+        <button type="button" data-fs="2" aria-pressed="true">中速</button>
+        <button type="button" data-fs="3" aria-pressed="false">高速</button>
+      </span></div>
+      <div class="trplay"><button type="button" id="trPlayBtn" class="btn" aria-label="時系列で再生">▶ 時系列再生</button>
+        <input type="range" id="trPlayRange" min="0" max="0" value="0" step="1" aria-label="再生を始める搭乗(古い順)"></div>
+      <div id="trPlayInfo" class="msg" hidden></div>
       <div id="trDepLeg" class="yleg" role="group" aria-label="出発空港の色(タップで色を変更)" hidden></div>
       <div class="trmap">
         <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
@@ -3280,7 +3294,7 @@ function buildBase() {
   svg.textContent = '';
   svg.append(svgEl('path', { 'class': 'trocean', d: 'M-3000,-3000H6000V' + (MAPH + 3000) + 'H-3000Z' }));
   svg.append(svgEl('path', { 'class': 'trgrat', id: 'trGrat' }));
-  svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trPref', display: 'none' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trPts' }));
+  svg.append(svgEl('g', { id: 'trLandHost' }), svgEl('g', { id: 'trPref', display: 'none' }), svgEl('g', { id: 'trArcs' }), svgEl('g', { id: 'trRev', 'pointer-events': 'none' }), svgEl('g', { id: 'trPlay', 'pointer-events': 'none' }), svgEl('g', { id: 'trFly', 'pointer-events': 'none' }), svgEl('g', { id: 'trPts' }));
   tr.baseBuilt = true;
 }
 /* ---- 日本国内版の都道府県 ----
@@ -3427,7 +3441,7 @@ function rebuildGeometry() {
       vis.append(svgEl('path', { d: ringsPath(c.rings, clip, eps, dg) }));
     });
   });
-  document.querySelectorAll('#trArcs path').forEach(function (p) { p.setAttribute('stroke-width', (Number(p.getAttribute('data-w')) * k).toFixed(3)); });
+  document.querySelectorAll('#trArcs path, #trRev path').forEach(function (p) { p.setAttribute('stroke-width', (Number(p.getAttribute('data-w')) * k).toFixed(3)); });
   drawPoints();
 }
 function maybeLoadHi() {
@@ -3500,7 +3514,7 @@ function routeColorMap(legs) {
 }
 /* ルート線を曲線にする: 2地点を結ぶ線を、進行方向に関係なく「北(上)側」にふくらませる。
    同じ区間は行きも帰りも同じ線になり、別の区間とは重なりにくくなる。長い区間ほどふくらみは相対的に控えめ */
-function curvePath(pts, dx, directed) {
+function curvePoly(pts, directed) {
   var q = [], prev = null, off = 0;
   pts.forEach(function (p) {
     var lon = p[0];
@@ -3508,16 +3522,210 @@ function curvePath(pts, dx, directed) {
     q.push(mapXY(lon + off, p[1])); prev = lon;
   });
   var n = q.length - 1, a = q[0], b = q[n], cx = b[0] - a[0], cy = b[1] - a[1], L = Math.hypot(cx, cy);
-  if (L < 1e-6) return linePath(pts, dx, true);
+  if (L < 1e-6) return q;
   var nx = -cy / L, ny = cx / L;
   if (!directed && (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0))) { nx = -nx; ny = -ny; }
-  var amp = L * 0.15 / (1 + L / 260), d = '';
-  q.forEach(function (m, i) {
+  var amp = L * 0.15 / (1 + L / 260);
+  return q.map(function (m, i) {
     var t = n ? i / n : 0, w = Math.sin(Math.PI * t) * amp;
-    d += (i ? 'L' : 'M') + fx(m[0] + nx * w + (dx || 0)) + ',' + fx(m[1] + ny * w);
+    return [m[0] + nx * w, m[1] + ny * w];
   });
+}
+function polyPath(poly, dx) {
+  var d = '';
+  poly.forEach(function (m, i) { d += (i ? 'L' : 'M') + fx(m[0] + (dx || 0)) + ',' + fx(m[1]); });
   return d;
 }
+/* ---- 路線に沿って点が移動する動き ---- */
+var FLY_KEY = 'konohi-calendar-fly-speed', FLY_RATE = [0, 0.5, 1, 2];
+tr.flySpeed = (function () {
+  try { var v = localStorage.getItem(FLY_KEY); if (v !== null && /^[0-3]$/.test(v)) return +v; } catch (e) {}
+  return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 2;
+})();
+tr.fly = { items: [], raf: 0, clock: 0, last: 0 };
+tr.play = { on: false, started: false, seq: [], start: 0, idx: 0, el: 0, last: 0, raf: 0 };
+function buildFly(items) {
+  var g = $('trFly');
+  if (!g) return;
+  g.textContent = '';
+  tr.fly.items = items.slice(0, 120).map(function (it, i) {
+    function prep(poly) {
+      var cum = [0], len = 0, minx = 1e9, maxx = -1e9;
+      poly.forEach(function (m, j) {
+        if (j) { len += Math.hypot(m[0] - poly[j - 1][0], m[1] - poly[j - 1][1]); cum.push(len); }
+        if (m[0] < minx) minx = m[0]; if (m[0] > maxx) maxx = m[0];
+      });
+      return { poly: poly, cum: cum, len: len, minx: minx, maxx: maxx };
+    }
+    var fw = prep(it.poly), dirs = [];
+    if (it.f) dirs.push(fw);
+    if (it.r) { var rv = prep(it.poly.slice().reverse()); dirs.push(rv); }
+    var len = fw.len, dur = Math.max(1.8, Math.min(7, 1.8 + len / 90)), gap = 0.7;
+    return { dirs: dirs, color: it.color, dur: dur, gap: gap, ph: ((i * 0.6180339) % 1) * (dur + gap), el: null };
+  });
+  startFly();
+}
+function flyPoint(it, f) {
+  var tgt = f * it.len, lo = 0, hi = it.cum.length - 1;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (it.cum[mid] <= tgt) lo = mid; else hi = mid; }
+  var seg = it.cum[hi] - it.cum[lo], u = seg > 0 ? (tgt - it.cum[lo]) / seg : 0;
+  return [it.poly[lo][0] + (it.poly[hi][0] - it.poly[lo][0]) * u, it.poly[lo][1] + (it.poly[hi][1] - it.poly[lo][1]) * u];
+}
+var PLANE_D = 'M8,0L5,-1.1L1.5,-1.3L-2.5,-7.2L-4.2,-7.2L-2.8,-1.3L-6,-1.1L-7.2,-3.4L-8.5,-3.4L-7.6,0L-8.5,3.4L-7.2,3.4L-6,1.1L-2.8,1.3L-4.2,7.2L-2.5,7.2L1.5,1.3L5,1.1Z';
+function startFly() {
+  if (tr.fly.raf || !tr.flySpeed || !tr.fly.items.length) return;
+  tr.fly.last = 0;
+  tr.fly.raf = requestAnimationFrame(flyFrame);
+}
+function stopFly() {
+  if (tr.fly.raf) cancelAnimationFrame(tr.fly.raf);
+  tr.fly.raf = 0;
+  var g = $('trFly'); if (g) g.setAttribute('display', tr.flySpeed ? '' : 'none');
+}
+/* 1本の線を動く飛行機は常に1機。行き帰りの両方がある線では、1往復ごとに向きを交代する */
+function flyFrame(ts) {
+  tr.fly.raf = 0;
+  if (!tr.flySpeed) return;
+  if ($('trScrim').hidden || tr.tab !== 'map') return;
+  if (document.hidden) { tr.fly.last = 0; tr.fly.raf = requestAnimationFrame(flyFrame); return; }
+  var dt = tr.fly.last ? Math.min(0.1, (ts - tr.fly.last) / 1000) : 0;
+  tr.fly.last = ts;
+  tr.fly.clock += dt * FLY_RATE[tr.flySpeed];
+  var g = $('trFly'), v = tr.vb, k = curK(), t = tr.fly.clock;
+  if (tr.play && tr.play.started) { g.setAttribute('display', 'none'); tr.fly.raf = requestAnimationFrame(flyFrame); return; }
+  g.removeAttribute('display');
+  tr.fly.items.forEach(function (it) {
+    var cyc = it.dur + it.gap, x = t + it.ph, ci0 = Math.floor(x / cyc), p = x - ci0 * cyc, f = p / it.dur;
+    var d = it.dirs[ci0 % it.dirs.length], on = f <= 1 && d.len > 0;
+    var ang = 0, q0 = null;
+    if (on) {
+      q0 = flyPoint(d, f);
+      var e = 0.5 * k / Math.max(d.len, 1e-6) + 0.004, q1 = flyPoint(d, Math.min(1, f + e)), q2 = flyPoint(d, Math.max(0, f - e));
+      ang = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]) * 180 / Math.PI;
+    }
+    if (!it.el) { it.el = {}; }
+    ARC_COPIES.forEach(function (dx, ci) {
+      var vis = on && d.maxx + dx >= v.x - 4 * k && d.minx + dx <= v.x + v.w + 4 * k, el = it.el[ci];
+      if (!vis) { if (el) el.setAttribute('display', 'none'); return; }
+      if (!el) { el = it.el[ci] = svgEl('path', { 'class': 'trplane', d: PLANE_D, stroke: it.color, fill: '#fff' }); g.append(el); }
+      el.removeAttribute('display');
+      el.setAttribute('transform', 'translate(' + (q0[0] + dx).toFixed(3) + ',' + q0[1].toFixed(3) + ') rotate(' + ang.toFixed(1) + ') scale(' + (k * 1.15).toFixed(4) + ')');
+    });
+  });
+  tr.fly.raf = requestAnimationFrame(flyFrame);
+}
+/* ---- 時系列再生: 古い搭乗から順に、1便ずつ飛行機が飛び、飛んだ路線が点灯していく ---- */
+function legColor(l) {
+  if (tr.colorBy === 'dep') return depColor(l.a.code);
+  if (tr.colorBy === 'route') return (tr.playRc && tr.playRc[pairKey(l)]) || '#0A84FF';
+  return yearColor(l.y);
+}
+function playLegData(l) {
+  if (l._pp && l._ppMode === tr.colorBy) return l._pp;
+  var poly = curvePoly(gcPoints(l.a, l.b), tr.colorBy === 'dep'), cum = [0], len = 0, minx = 1e9, maxx = -1e9;
+  poly.forEach(function (m, j) {
+    if (j) { len += Math.hypot(m[0] - poly[j - 1][0], m[1] - poly[j - 1][1]); cum.push(len); }
+    if (m[0] < minx) minx = m[0]; if (m[0] > maxx) maxx = m[0];
+  });
+  l._ppMode = tr.colorBy;
+  return (l._pp = { poly: poly, cum: cum, len: len, minx: minx, maxx: maxx, dur: Math.max(1.2, Math.min(5, 1.2 + len / 120)) });
+}
+function playLabel(i) {
+  var l = tr.play.seq[i];
+  return (i + 1) + '/' + tr.play.seq.length + '便目 ' + jpDate(l.date) + ' ' + (l.no || '') + ' ' + l.a.name + ' → ' + l.b.name;
+}
+function setPlayInfo(txt) { var e = $('trPlayInfo'); e.textContent = txt || ''; e.hidden = !txt; }
+function updatePlayBtn() {
+  var P = tr.play, b = $('trPlayBtn');
+  b.textContent = P.on ? '⏸ 一時停止' : (P.started && P.idx < P.seq.length ? '▶ 続きを再生' : (P.started ? '↻ もう一度' : '▶ 時系列再生'));
+}
+function clearPlay() {
+  $('trRev').textContent = ''; $('trPlay').textContent = '';
+  $('trArcs').removeAttribute('opacity');
+  tr.play.el = 0; tr.play.pEls = {};
+}
+function stopPlay(reset) {
+  var P = tr.play;
+  if (P.raf) cancelAnimationFrame(P.raf);
+  P.raf = 0; P.on = false;
+  if (reset) { P.started = false; P.idx = P.start; clearPlay(); setPlayInfo(P.seq.length ? '開始位置: ' + playLabel(P.start) : ''); }
+  updatePlayBtn();
+}
+function setupPlay() {
+  var P = tr.play, seq = visibleLegs().filter(function (l) { return l.hasRoute; }).map(function (l, i) { return { l: l, i: i }; });
+  seq.sort(function (a, b) { return a.l.date < b.l.date ? -1 : a.l.date > b.l.date ? 1 : a.i - b.i; });
+  P.seq = seq.map(function (x) { return x.l; });
+  if (tr.colorBy === 'route') tr.playRc = routeColorMap(visibleLegs());
+  P.seq.forEach(function (l) { l._pp = null; });
+  var row = document.querySelector('.trplay');
+  row.hidden = !P.seq.length;
+  var rg = $('trPlayRange');
+  rg.max = String(Math.max(0, P.seq.length - 1));
+  P.start = Math.min(P.start, Math.max(0, P.seq.length - 1));
+  rg.value = String(P.start);
+  stopPlay(true);
+}
+function playFrame(ts) {
+  var P = tr.play;
+  P.raf = 0;
+  if (!P.on) return;
+  if ($('trScrim').hidden || tr.tab !== 'map') { stopPlay(false); return; }
+  var dt = P.last ? Math.min(0.1, (ts - P.last) / 1000) : 0;
+  P.last = ts;
+  P.el += dt * (FLY_RATE[tr.flySpeed] || 1);
+  var k = curK(), v = tr.vb, g = $('trPlay');
+  if (P.idx >= P.seq.length) { finishPlay(); return; }
+  var l = P.seq[P.idx], d = playLegData(l), f = P.el / d.dur;
+  if (f >= 1) {
+    var rev = $('trRev'), col = legColor(l), dd = '';
+    ARC_COPIES.forEach(function (dx) { dd += polyPath(d.poly, dx); });
+    rev.append(svgEl('path', { 'class': 'trarc', d: dd, stroke: col, 'data-w': 3, 'stroke-width': (3 * k).toFixed(3) }));
+    P.idx++; P.el = -0.15;
+    if (P.idx >= P.seq.length) { finishPlay(); return; }
+    setPlayInfo('再生中 ' + playLabel(P.idx));
+    $('trPlayRange').value = String(P.idx);
+    P.raf = requestAnimationFrame(playFrame); return;
+  }
+  if (f < 0) { P.raf = requestAnimationFrame(playFrame); return; }
+  var q0 = flyPoint(d, f), e = 0.5 * k / Math.max(d.len, 1e-6) + 0.004, q1 = flyPoint(d, Math.min(1, f + e)), q2 = flyPoint(d, Math.max(0, f - e));
+  var ang = Math.atan2(q1[1] - q2[1], q1[0] - q2[0]) * 180 / Math.PI, col2 = legColor(l);
+  ARC_COPIES.forEach(function (dx, ci) {
+    var el = P.pEls[ci], vis = d.maxx + dx >= v.x - 4 * k && d.minx + dx <= v.x + v.w + 4 * k;
+    if (!vis) { if (el) el.setAttribute('display', 'none'); return; }
+    if (!el) { el = P.pEls[ci] = svgEl('path', { 'class': 'trplane', d: PLANE_D, fill: '#fff' }); g.append(el); }
+    el.setAttribute('stroke', col2);
+    el.removeAttribute('display');
+    el.setAttribute('transform', 'translate(' + (q0[0] + dx).toFixed(3) + ',' + q0[1].toFixed(3) + ') rotate(' + ang.toFixed(1) + ') scale(' + (k * 1.4).toFixed(4) + ')');
+  });
+  P.raf = requestAnimationFrame(playFrame);
+}
+function finishPlay() {
+  var P = tr.play;
+  P.on = false; P.raf = 0;
+  $('trPlay').textContent = ''; P.pEls = {};
+  setPlayInfo('再生が終わりました(' + P.seq.length + '便)。');
+  updatePlayBtn();
+}
+$('trPlayBtn').addEventListener('click', function () {
+  var P = tr.play;
+  if (!P.seq.length) return;
+  if (P.on) { stopPlay(false); return; }
+  if (P.started && P.idx >= P.seq.length) { stopPlay(true); }
+  if (!P.started) {
+    P.started = true; P.idx = P.start; P.el = -0.2; clearPlay();
+    $('trArcs').setAttribute('opacity', '0.18');
+  }
+  P.on = true; P.last = 0; P.pEls = P.pEls || {};
+  setPlayInfo('再生中 ' + playLabel(P.idx));
+  updatePlayBtn();
+  P.raf = requestAnimationFrame(playFrame);
+});
+$('trPlayRange').addEventListener('input', function () {
+  var P = tr.play;
+  stopPlay(true);
+  P.start = +this.value; P.idx = P.start;
+  setPlayInfo('開始位置: ' + playLabel(P.start));
+});
 /* 出発空港: 出発回数(全期間・全範囲)の多い順 */
 function depStats() {
   var cnt = {}, ap = {};
@@ -3576,19 +3784,23 @@ function drawArcs() {
   var g = $('trArcs');
   if (!g) return;
   g.textContent = '';
-  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {};
+  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {}, flyItems = [];
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
     var pk = pairKey(l), k = byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk;
-    (groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, n: 0 })).n++;
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, n: 0, f: 0, r: 0 });
+    go.n++; if (l.a.code === go.a.code) go.f++; else go.r++;
   });
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
-    var pts = gcPoints(o.a, o.b), d = '';
-    ARC_COPIES.forEach(function (dx) { d += curvePath(pts, dx, byDep); });
+    var pts = gcPoints(o.a, o.b), d = '', poly = curvePoly(pts, byDep);
+    ARC_COPIES.forEach(function (dx) { d += polyPath(poly, dx); });
+    var col = byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y));
+    flyItems.push({ poly: poly, color: col, f: o.f, r: o.r });
     var wpx = 2; /* 線の太さは搭乗回数によらず一定 */
-    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y)), 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
+    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: col, 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
   });
+  buildFly(flyItems);
 }
 function drawPoints() {
   var g = $('trPts');
@@ -3635,6 +3847,7 @@ function renderMap(refit) {
   renderYearChips();
   renderDepLeg();
   drawArcs();
+  setupPlay();
   if (refit) fitView(); else { clip.ok = false; applyView(); }
   var vis = visibleLegs(), drawn = vis.filter(function (l) { return l.hasRoute; }).length;
   var parts = [];
@@ -3775,6 +3988,15 @@ document.querySelectorAll('#trColorSeg button').forEach(function (b) {
     tr.colorBy = b.getAttribute('data-cb');
     document.querySelectorAll('#trColorSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
     renderMap(false);
+  });
+});
+document.querySelectorAll('#trFlySeg button').forEach(function (b) {
+  b.setAttribute('aria-pressed', String(+b.getAttribute('data-fs') === tr.flySpeed));
+  b.addEventListener('click', function () {
+    tr.flySpeed = +b.getAttribute('data-fs');
+    try { localStorage.setItem(FLY_KEY, String(tr.flySpeed)); } catch (e) {}
+    document.querySelectorAll('#trFlySeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    if (tr.flySpeed) { $('trFly').removeAttribute('display'); startFly(); } else stopFly();
   });
 });
 document.querySelectorAll('#trRegionSeg button').forEach(function (b) {
