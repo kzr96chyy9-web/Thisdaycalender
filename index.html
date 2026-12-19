@@ -348,12 +348,19 @@ button.row:hover { background: var(--fill); }
 .tryd { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(128, 128, 128, .55); }
 .trplay { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
 .trplay .btn { white-space: nowrap; min-height: 32px; padding: 0 12px; font-size: 13px; }
-.trplay input[type=range] { flex: 1; min-width: 0; }
+.trplay input[type=range] { width: 100%; min-width: 0; margin: 0; display: block; }
+.trplayw { flex: 1; min-width: 0; position: relative; padding-bottom: 17px; }
+.trticks { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; pointer-events: none; }
+.trticks .tk { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; line-height: 1; color: var(--muted); white-space: nowrap; padding-top: 7px; }
+.trticks .tk::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 6px; background: var(--muted); opacity: .7; }
+.trticks .tk.r { transform: translateX(-100%); } .trticks .tk.r::before { left: auto; right: 0; }
+.trticks .tk.l { transform: none; } .trticks .tk.l::before { left: 0; }
 #trPlayInfo { margin: 0 0 8px; padding: 0 2px; font-size: 13px; }
 .trcolor { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; color: var(--muted); }
 .trcolor .seg button { padding: 0 12px; min-height: 26px; font-size: 12px; }
 .trmap { position: relative; border-radius: 14px; overflow: hidden; background: #0d1b2a; touch-action: none; user-select: none; -webkit-user-select: none; margin-bottom: 8px; }
 .trmap svg { display: block; width: 100%; height: auto; }
+.trmap canvas { display: block; width: 100%; aspect-ratio: 1 / 1; cursor: grab; }
 .trocean { fill: #0d1b2a; }
 .trland { fill: #1f3a56; stroke: #1f3a56; stroke-linejoin: round; }
 .trgrat { fill: none; stroke: #ffffff; opacity: .08; }
@@ -389,7 +396,8 @@ button.row:hover { background: var(--fill); }
 .rsvrow .rsvck { grid-row: span 2; width: 22px; height: 22px; }
 .rsvrow .rsvwarn { grid-column: 2 / 4; font-size: 12px; color: var(--accent); }
 #rsvText { width: 100%; box-sizing: border-box; min-height: 130px; font: inherit; font-size: 14px; padding: 10px; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background: var(--surface); color: var(--fg); resize: vertical; }
-.sth { display: grid; grid-template-columns: 46px 1fr auto; gap: 2px 10px; padding: 9px 14px; align-items: baseline; border-top: 1px solid rgba(128,128,128,.18); }
+.sth .plb { grid-column: 4; grid-row: 1 / span 3; align-self: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface); color: var(--link); font-size: 14px; cursor: pointer; }
+.sth { display: grid; grid-template-columns: 46px 1fr auto auto; gap: 2px 10px; padding: 9px 14px; align-items: baseline; border-top: 1px solid rgba(128,128,128,.18); }
 .sth:first-child { border-top: 0; }
 .sth .no { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
 .sth .dt { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
@@ -619,6 +627,10 @@ button.row:hover { background: var(--fill); }
     </span></div>
     <div id="trMapWrap">
       <div class="tryears" id="trYearBar" role="group" aria-label="年で絞り込み"></div>
+      <div class="trcolor"><span>表示形式</span><span class="seg" id="trViewSeg" role="group" aria-label="地図の表示形式">
+        <button type="button" data-vw="flat" aria-pressed="true">平面</button>
+        <button type="button" data-vw="globe" aria-pressed="false">地球儀</button>
+      </span></div>
       <div class="trcolor"><span>表示範囲</span><span class="seg" id="trRegionSeg" role="group" aria-label="地図の表示範囲">
         <button type="button" data-rg="world" aria-pressed="true">世界</button>
         <button type="button" data-rg="jp" aria-pressed="false">日本国内</button>
@@ -636,11 +648,12 @@ button.row:hover { background: var(--fill); }
         <button type="button" data-fs="3" aria-pressed="false">高速</button>
       </span></div>
       <div class="trplay"><button type="button" id="trPlayBtn" class="btn" aria-label="時系列で再生">▶ 時系列再生</button>
-        <input type="range" id="trPlayRange" min="0" max="0" value="0" step="1" aria-label="再生を始める搭乗(古い順)"></div>
+        <span class="trplayw"><input type="range" id="trPlayRange" min="0" max="0" value="0" step="1" aria-label="再生を始める搭乗(古い順)"><span id="trPlayTicks" class="trticks" aria-hidden="true"></span></span></div>
       <div id="trPlayInfo" class="msg" hidden></div>
       <div id="trDepLeg" class="yleg" role="group" aria-label="出発空港の色(タップで色を変更)" hidden></div>
       <div class="trmap">
         <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
+        <canvas id="trGlobe" role="img" aria-label="搭乗ルートの地球儀" hidden></canvas>
         <div class="trctl">
           <button type="button" id="trZoomIn" aria-label="拡大">＋</button>
           <button type="button" id="trZoomOut" aria-label="縮小">－</button>
@@ -2848,6 +2861,7 @@ function renderStAll(b) {
       h('span', { class: 'fl', text: (l.no || '') + (air ? ' ' + air : '') }));
     row.append(h('span', { class: 'rt', text: l.hasRoute || l.fromRaw || l.toRaw ? fromT + ' → ' + toT : '(区間の入力なし)' }));
     if (sub.length) row.append(h('span', { class: 'sb', text: sub.join(' ・ ') }));
+    if (l.hasRoute) row.append(h('button', { type: 'button', class: 'plb', 'aria-label': jpDate(l.date) + ' ' + (l.no || '') + ' から地図で時系列再生', text: '▶', onclick: function () { playFromLeg(l); } }));
     box.append(row);
   });
 }
@@ -3574,6 +3588,7 @@ function flyPoint(it, f) {
 }
 var PLANE_D = 'M8,0L5,-1.1L1.5,-1.3L-2.5,-7.2L-4.2,-7.2L-2.8,-1.3L-6,-1.1L-7.2,-3.4L-8.5,-3.4L-7.6,0L-8.5,3.4L-7.2,3.4L-6,1.1L-2.8,1.3L-4.2,7.2L-2.5,7.2L1.5,1.3L5,1.1Z';
 function startFly() {
+  if (tr.view === 'globe') return;
   if (tr.fly.raf || !tr.flySpeed || !tr.fly.items.length) return;
   tr.fly.last = 0;
   tr.fly.raf = requestAnimationFrame(flyFrame);
@@ -3667,9 +3682,10 @@ function updatePlayBtn() {
   b.textContent = P.on ? '⏸ 一時停止' : (P.started && P.idx < P.seq.length ? '▶ 続きを再生' : (P.started ? '↻ もう一度' : '▶ 時系列再生'));
 }
 function clearPlay() {
+  if (!$('trRev')) { tr.play.el = 0; tr.play.pEls = {}; tr.play.cur = null; tr.play.gf = 0; return; }
   $('trRev').textContent = ''; $('trPlay').textContent = '';
   applyArcDim();
-  tr.play.el = 0; tr.play.pEls = {};
+  tr.play.el = 0; tr.play.pEls = {}; tr.play.cur = null; tr.play.gf = 0;
 }
 function stopPlay(reset) {
   var P = tr.play;
@@ -3677,11 +3693,36 @@ function stopPlay(reset) {
   P.raf = 0; P.on = false;
   if (reset) { P.started = false; P.idx = P.start; clearPlay(); setPlayInfo(P.seq.length ? '開始位置: ' + playLabel(P.start) : ''); }
   updatePlayBtn();
+  gKick();
+}
+/* シークバーの年ごとの区切り: 各年の最初の搭乗の位置に目盛りと年を出す(再生には影響しない) */
+function renderPlayTicks() {
+  var box = $('trPlayTicks'), seq = tr.play.seq, n = seq.length;
+  box.textContent = '';
+  if (n < 2) return;
+  var lastY = '', lastF = -1;
+  seq.forEach(function (l, i) {
+    var y = l.date.slice(0, 4);
+    if (y === lastY) return;
+    lastY = y;
+    var fr = i / (n - 1);
+    if (lastF >= 0 && fr - lastF < 0.11) return;
+    lastF = fr;
+    var t = h('span', { class: 'tk' + (i === 0 ? ' l' : fr > 0.92 ? ' r' : ''), text: y });
+    t.style.left = 'calc(7px + (100% - 14px) * ' + fr.toFixed(4) + ')';
+    if (i === 0) t.style.left = '7px'; else if (fr > 0.92) t.style.left = 'calc(100% - 7px)';
+    box.append(t);
+  });
 }
 function setupPlay() {
   var P = tr.play, seq = visibleLegs().filter(function (l) { return l.hasRoute; }).map(function (l, i) { return { l: l, i: i }; });
   seq.sort(function (a, b) { return a.l.date < b.l.date ? -1 : a.l.date > b.l.date ? 1 : a.i - b.i; });
-  P.seq = seq.map(function (x) { return x.l; });
+  var oldSig = P.sig, newSeq = seq.map(function (x) { return x.l; });
+  var sig = newSeq.length + '|' + tr.colorBy + '|' + (newSeq.length ? newSeq[0].date + newSeq[0].no + newSeq[newSeq.length - 1].date + newSeq[newSeq.length - 1].no : '');
+  P.sig = sig;
+  /* 地図データの読み込み完了などで描き直されても、同じ便の並びなら再生は途切れさせない */
+  if ((P.on || P.started) && oldSig === sig) { P.seq = newSeq; if (tr.colorBy === 'route') tr.playRc = routeColorMap(visibleLegs()); renderPlayTicks(); return; }
+  P.seq = newSeq;
   if (tr.colorBy === 'route') tr.playRc = routeColorMap(visibleLegs());
   P.seq.forEach(function (l) { l._pp = null; });
   var row = document.querySelector('.trplay');
@@ -3690,6 +3731,7 @@ function setupPlay() {
   rg.max = String(Math.max(0, P.seq.length - 1));
   P.start = Math.min(P.start, Math.max(0, P.seq.length - 1));
   rg.value = String(P.start);
+  renderPlayTicks();
   stopPlay(true);
 }
 function playFrame(ts) {
@@ -3700,13 +3742,33 @@ function playFrame(ts) {
   var dt = P.last ? Math.min(0.1, (ts - P.last) / 1000) : 0;
   P.last = ts;
   P.el += dt * (FLY_RATE[tr.flySpeed] || 1);
+  if (tr.view === 'globe') {
+    if (P.idx >= P.seq.length) { finishPlay(); gKick(); return; }
+    var gd = gLeg(P.seq[P.idx]), gf = P.el / gd.dur;
+    if (gf >= 1) {
+      P.idx++; P.el = -0.15; P.gf = 0;
+      if (P.idx >= P.seq.length) { finishPlay(); gDraw(); return; }
+      setPlayInfo('再生中 ' + playLabel(P.idx));
+      $('trPlayRange').value = String(P.idx);
+    } else P.gf = Math.max(0, gf);
+    gDraw();
+    P.raf = requestAnimationFrame(playFrame); return;
+  }
   var k = curK(), v = tr.vb, g = $('trPlay');
   if (P.idx >= P.seq.length) { finishPlay(); return; }
   var l = P.seq[P.idx], d = playLegData(l), f = P.el / d.dur;
+  /* 飛行機が進んだ分だけ、線を染めていく(到着したら全区間が染まる) */
+  if (f >= 0) {
+    if (!P.cur || P.curIdx !== P.idx) {
+      P.cur = svgEl('path', { 'class': 'trarc', stroke: legColor(l), 'data-w': 3, 'stroke-width': (3 * k).toFixed(3), 'stroke-linecap': 'round' });
+      P.curIdx = P.idx; $('trRev').append(P.cur);
+    }
+    var dd = '', ff = Math.min(1, f);
+    ARC_COPIES.forEach(function (dx) { dd += flyPartial(d, ff, dx); });
+    P.cur.setAttribute('d', dd);
+  }
   if (f >= 1) {
-    var rev = $('trRev'), col = legColor(l), dd = '';
-    ARC_COPIES.forEach(function (dx) { dd += polyPath(d.poly, dx); });
-    rev.append(svgEl('path', { 'class': 'trarc', d: dd, stroke: col, 'data-w': 3, 'stroke-width': (3 * k).toFixed(3) }));
+    P.cur = null;
     P.idx++; P.el = -0.15;
     if (P.idx >= P.seq.length) { finishPlay(); return; }
     setPlayInfo('再生中 ' + playLabel(P.idx));
@@ -3733,20 +3795,63 @@ function finishPlay() {
   setPlayInfo('再生が終わりました(' + P.seq.length + '便)。');
   updatePlayBtn();
 }
-$('trPlayBtn').addEventListener('click', function () {
+/* 再生開始時だけ、出発空港のある国(周辺)へ地図を拡大する */
+function zoomToDeparture(l, force) {
+  var a = l.a, cc = COUNTRY_OF[a.code] || a.code;
+  if (tr.view === 'globe') { G.lon = a.lon; G.lat = a.lat; G.z = 3; gKick(); return; }
+  if (!force && tr.play.zoomCc === cc) return;
+  tr.play.zoomCc = cc;
+  var lo0 = a.lon, la0 = a.lat, minLo = 0, maxLo = 0, minY = Infinity, maxY = -Infinity;
+  Object.keys(AP).forEach(function (c) {
+    var q = AP[c];
+    if ((COUNTRY_OF[c] || c) !== cc && c !== a.code) return;
+    var dl = ((q.lon - lo0 + 540) % 360) - 180;
+    if (Math.abs(dl) > 50 || Math.abs(q.lat - la0) > 28) return;
+    minLo = Math.min(minLo, dl); maxLo = Math.max(maxLo, dl);
+    var y = mapXY(q.lon, q.lat)[1]; minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  });
+  if (minY === Infinity) { var y0 = mapXY(lo0, la0)[1]; minY = maxY = y0; }
+  var asp = aspect(), v = tr.vb;
+  var w = Math.max((maxLo - minLo) / 360 * MAPW * 1.3, (maxY - minY) * 1.3 / asp, 60);
+  v.w = Math.min(w, MAPH / asp); v.h = v.w * asp;
+  v.x = mapXY(lo0 + (minLo + maxLo) / 2, 0)[0] - v.w / 2; v.y = (minY + maxY) / 2 - v.h / 2;
+  applyView();
+}
+function togglePlay() {
   var P = tr.play;
   if (!P.seq.length) return;
   if (P.on) { stopPlay(false); return; }
   if (P.started && P.idx >= P.seq.length) { stopPlay(true); }
   if (!P.started) {
     P.started = true; P.idx = P.start; P.el = -0.2; clearPlay();
+    zoomToDeparture(P.seq[P.idx], true);
     $('trArcs').setAttribute('opacity', '0.18');
   }
   P.on = true; P.last = 0; P.pEls = P.pEls || {};
   setPlayInfo('再生中 ' + playLabel(P.idx));
   updatePlayBtn();
   P.raf = requestAnimationFrame(playFrame);
-});
+}
+$('trPlayBtn').addEventListener('click', togglePlay);
+/* 「過去からの一覧」の1便から再生を始める: 絞り込みを解除し、その便を開始位置にして再生する */
+function playFromLeg(leg) {
+  var seqOk = function () { return tr.play.seq.findIndex(function (x) { return x.date === leg.date && x.no === leg.no && x.a.code === leg.a.code && x.b.code === leg.b.code; }); };
+  closeSt();
+  tr.tab = 'map'; tr.year = '';
+  if (tr.region === 'jp' && !isDomestic(leg)) {
+    tr.region = 'world';
+    document.querySelectorAll('#trRegionSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-rg') === 'world')); });
+  }
+  openTr();
+  renderMap(true);
+  var i = seqOk();
+  if (i < 0) return;
+  var P = tr.play;
+  stopPlay(true);
+  P.start = i; P.idx = i; $('trPlayRange').value = String(i);
+  togglePlay();
+  var el = $('trPlayBtn'); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+}
 $('trPlayRange').addEventListener('input', function () {
   var P = tr.play;
   stopPlay(true);
@@ -3900,8 +4005,343 @@ function renderMap(refit) {
   if (world.hiState === 'loading') parts.push('詳細な地図を読み込み中です…');
   if (world.hiState === 'fail') parts.push('詳細な地図を読み込めなかったため、粗い地図のまま表示しています(インターネット接続を確認してください)。');
   if (!world.lo) parts.push('世界地図の海岸線を読み込めなかったため、緯度・経度の線だけで表示しています。初回はインターネット接続が必要です(一度読み込めば端末に保存されます)。');
+  if (tr.view === 'globe') parts.push('地球儀: ドラッグで回転、ピンチ・ホイール・＋－で拡大縮小できます。');
   $('trInfo').textContent = parts.join(' ');
+  if (tr.view === 'globe') { G.items = null; if (refit || !G.fitted) gFit(); else gKick(); }
 }
+
+/* ---- 地球儀(平面の地図と切り替え。キャンバスに正射図法で描く) ---- */
+var VIEW_KEY = 'konohi-calendar-mapview';
+var G = { act: 0, lon: 139, lat: 30, z: 1, raf: 0, last: 0, clock: 0, items: null, ptrs: {}, pd: 0, fitted: false, Rz: 200, hits: [], leg: {} };
+function gVec(lon, lat, s) { var r = Math.PI / 180, c = Math.cos(lat * r); return [c * Math.cos(lon * r) * s, c * Math.sin(lon * r) * s, Math.sin(lat * r) * s]; }
+function gBasis() {
+  var r = Math.PI / 180, l = G.lon * r, p = G.lat * r;
+  G.cx = Math.cos(p) * Math.cos(l); G.cy = Math.cos(p) * Math.sin(l); G.cz = Math.sin(p);
+  G.ex = -Math.sin(l); G.ey = Math.cos(l);
+  G.ux = -Math.sin(p) * Math.cos(l); G.uy = -Math.sin(p) * Math.sin(l); G.uz = Math.cos(p);
+}
+function gX(x, y, z) { return G.mx + (x * G.ex + y * G.ey) * G.Rz; }
+function gY(x, y, z) { return G.my - (x * G.ux + y * G.uy + z * G.uz) * G.Rz; }
+function gD(x, y, z) { return x * G.cx + y * G.cy + z * G.cz; }
+function ringVecs(ring) {
+  if (ring._v) return ring._v;
+  var n = ring.length, a = new Float32Array(n * 3), i, v;
+  for (i = 0; i < n; i++) { v = gVec(ring[i][0], ring[i][1], 1); a[i * 3] = v[0]; a[i * 3 + 1] = v[1]; a[i * 3 + 2] = v[2]; }
+  return (ring._v = a);
+}
+/* 輪郭ごとの「中心の向きと広がり」「点の平均間隔」を一度だけ求める(見えない・画面外の輪郭を飛ばして軽くするため) */
+function ringInfo(ring) {
+  if (ring._i) return ring._i;
+  var v = ringVecs(ring), n = v.length / 3, sx = 0, sy = 0, sz = 0, i;
+  for (i = 0; i < n; i++) { sx += v[i * 3]; sy += v[i * 3 + 1]; sz += v[i * 3 + 2]; }
+  var m = Math.hypot(sx, sy, sz) / n, rad = Math.PI, c = [0, 0, 1];
+  if (m > 0.3) {
+    c = [sx / n / m, sy / n / m, sz / n / m]; rad = 0;
+    for (i = 0; i < n; i += 1) rad = Math.max(rad, Math.acos(Math.max(-1, Math.min(1, v[i * 3] * c[0] + v[i * 3 + 1] * c[1] + v[i * 3 + 2] * c[2]))));
+  }
+  var len = 0;
+  for (i = 1; i < n; i++) len += Math.hypot(v[i * 3] - v[i * 3 - 3], v[i * 3 + 1] - v[i * 3 - 2], v[i * 3 + 2] - v[i * 3 - 1]);
+  return (ring._i = { c: c, rad: rad + 0.01, sp: n > 1 ? len / (n - 1) : 1 });
+}
+function gSeen(info) {
+  if (info.rad >= 3) return true;
+  var d = G.cx * info.c[0] + G.cy * info.c[1] + G.cz * info.c[2];
+  return Math.acos(Math.max(-1, Math.min(1, d))) < G.th + info.rad;
+}
+function gStride(info) { return Math.max(1, Math.floor(0.9 / Math.max(1e-9, info.sp * G.Rz))); }
+/* 輪郭を描く。見えない側は、地球のふち(りんかく)に沿わせてつなぐ */
+function gRing(ctx, ring) {
+  var inf = ringInfo(ring);
+  if (!gSeen(inf)) return;
+  var v = ringVecs(ring), n = v.length / 3, s = -1, i, sd = gStride(inf);
+  for (i = 0; i < n; i++) if (gD(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]) >= 0) { s = i; break; }
+  if (s < 0) return;
+  var px = 0, py = 0, pz = 0, pd = 0, exitA = 0, hidden = false, first = true, m = n - 1;
+  if (sd * 4 > m) sd = 1;
+  for (var k = 0; ; k += sd) {
+    if (k > m) k = m;
+    var idx = (s + k) % m, x = v[idx * 3], y = v[idx * 3 + 1], z = v[idx * 3 + 2], d = gD(x, y, z);
+    if (k && ((d >= 0) !== (pd >= 0))) {
+      var t = pd / (pd - d), wx = px + (x - px) * t, wy = py + (y - py) * t, wz = pz + (z - pz) * t;
+      var sx = (wx * G.ex + wy * G.ey), sy = (wx * G.ux + wy * G.uy + wz * G.uz), hh = Math.hypot(sx, sy) || 1;
+      var lx = G.mx + sx / hh * G.Rz, ly = G.my - sy / hh * G.Rz, ang = Math.atan2(ly - G.my, lx - G.mx);
+      if (d < 0) { ctx.lineTo(lx, ly); exitA = ang; hidden = true; }
+      else {
+        if (hidden) { var df = ang - exitA; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; ctx.arc(G.mx, G.my, G.Rz, exitA, ang, df < 0); }
+        ctx.lineTo(lx, ly); hidden = false;
+      }
+    }
+    if (d >= 0) { var X = gX(x, y, z), Y = gY(x, y, z); if (first) { ctx.moveTo(X, Y); first = false; } else ctx.lineTo(X, Y); }
+    px = x; py = y; pz = z; pd = d;
+    if (k === m) break;
+  }
+  ctx.closePath();
+}
+function gLine(ctx, line, noCull) {
+  var inf = noCull ? null : ringInfo(line);
+  if (inf && !gSeen(inf)) return;
+  var v = ringVecs(line), n = v.length / 3, up = false, sd = inf ? gStride(inf) : 1;
+  if (sd * 4 > n) sd = 1;
+  for (var i = 0; i < n; i += sd) {
+    var x = v[i * 3], y = v[i * 3 + 1], z = v[i * 3 + 2];
+    if (gD(x, y, z) > 0) { if (up) ctx.lineTo(gX(x, y, z), gY(x, y, z)); else { ctx.moveTo(gX(x, y, z), gY(x, y, z)); up = true; } } else up = false;
+  }
+}
+/* 大円航路(少し浮かせた弧)の点列と、道のりの長さ */
+function gMakeD(vec) {
+  var n = vec.length / 3, cum = [0], len = 0, i;
+  for (i = 1; i < n; i++) { len += Math.hypot(vec[i * 3] - vec[i * 3 - 3], vec[i * 3 + 1] - vec[i * 3 - 2], vec[i * 3 + 2] - vec[i * 3 - 1]); cum.push(len); }
+  return { v: vec, n: n, cum: cum, len: len };
+}
+function gArc(a, b) {
+  var pts = gcPoints(a, b), n = pts.length, vec = new Float32Array(n * 3), r = Math.PI / 180;
+  var v1 = gVec(a.lon, a.lat, 1), v2 = gVec(b.lon, b.lat, 1), om = Math.acos(Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2])));
+  var h = 0.1 * Math.min(1, om / 1.5);
+  for (var i = 0; i < n; i++) { var q = gVec(pts[i][0], pts[i][1], 1 + h * Math.sin(Math.PI * i / (n - 1))); vec[i * 3] = q[0]; vec[i * 3 + 1] = q[1]; vec[i * 3 + 2] = q[2]; }
+  var d = gMakeD(vec); d.lenU = om / Math.PI * MAPW / 2; d.dur = Math.max(1.2, Math.min(5, 1.2 + d.lenU / 120));
+  return d;
+}
+function gRev(d) {
+  var n = d.n, vec = new Float32Array(n * 3);
+  for (var i = 0; i < n; i++) { vec[i * 3] = d.v[(n - 1 - i) * 3]; vec[i * 3 + 1] = d.v[(n - 1 - i) * 3 + 1]; vec[i * 3 + 2] = d.v[(n - 1 - i) * 3 + 2]; }
+  var r = gMakeD(vec); r.lenU = d.lenU; r.dur = d.dur; return r;
+}
+function gLeg(l) { return l._gd || (l._gd = gArc(l.a, l.b)); }
+function gItems() {
+  if (G.items) return G.items;
+  var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {};
+  vis.forEach(function (l) {
+    if (!l.hasRoute) return;
+    var pk = pairKey(l), k = byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk;
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, f: 0, r: 0 });
+    if (l.a.code === go.a.code) go.f++; else go.r++;
+  });
+  G.items = Object.keys(groups).sort().slice(0, 120).map(function (k, i) {
+    var o = groups[k], fw = gArc(o.a, o.b), dirs = [];
+    if (o.f) dirs.push(fw);
+    if (o.r) dirs.push(gRev(fw));
+    var dur = Math.max(1.8, Math.min(7, 1.8 + fw.lenU / 90));
+    return { base: fw, dirs: dirs, color: byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y)), dur: dur, gap: 0.7, ph: ((i * 0.6180339) % 1) * (dur + 0.7) };
+  });
+  return G.items;
+}
+function gTrace(ctx, d, f) {
+  var tgt = Math.min(1, f) * d.len, lo = 0, hi = d.n - 1, up = false, i;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (d.cum[mid] <= tgt) lo = mid; else hi = mid; }
+  function pt(x, y, z) {
+    if (gD(x, y, z) > 0) { if (up) ctx.lineTo(gX(x, y, z), gY(x, y, z)); else { ctx.moveTo(gX(x, y, z), gY(x, y, z)); up = true; } } else up = false;
+  }
+  for (i = 0; i <= lo; i++) pt(d.v[i * 3], d.v[i * 3 + 1], d.v[i * 3 + 2]);
+  var seg = d.cum[hi] - d.cum[lo], u = seg > 0 ? (tgt - d.cum[lo]) / seg : 0;
+  if (u > 0 && hi > lo) pt(d.v[lo * 3] + (d.v[hi * 3] - d.v[lo * 3]) * u, d.v[lo * 3 + 1] + (d.v[hi * 3 + 1] - d.v[lo * 3 + 1]) * u, d.v[lo * 3 + 2] + (d.v[hi * 3 + 2] - d.v[lo * 3 + 2]) * u);
+}
+function gAt(d, f) {
+  var tgt = Math.min(1, Math.max(0, f)) * d.len, lo = 0, hi = d.n - 1;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (d.cum[mid] <= tgt) lo = mid; else hi = mid; }
+  var seg = d.cum[hi] - d.cum[lo], u = seg > 0 ? (tgt - d.cum[lo]) / seg : 0, v = d.v;
+  return [v[lo * 3] + (v[hi * 3] - v[lo * 3]) * u, v[lo * 3 + 1] + (v[hi * 3 + 1] - v[lo * 3 + 1]) * u, v[lo * 3 + 2] + (v[hi * 3 + 2] - v[lo * 3 + 2]) * u];
+}
+var PLANE_P = null;
+function gPlane(ctx, d, f, color) {
+  var q = gAt(d, f);
+  if (gD(q[0], q[1], q[2]) <= 0) return;
+  var q2 = gAt(d, Math.min(1, f + 0.01)), q1 = gAt(d, Math.max(0, f - 0.01));
+  var ang = Math.atan2(gY(q2[0], q2[1], q2[2]) - gY(q1[0], q1[1], q1[2]), gX(q2[0], q2[1], q2[2]) - gX(q1[0], q1[1], q1[2]));
+  if (!PLANE_P) PLANE_P = new Path2D(PLANE_D);
+  ctx.save(); ctx.translate(gX(q[0], q[1], q[2]), gY(q[0], q[1], q[2])); ctx.rotate(ang); ctx.scale(1.15, 1.15);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  ctx.stroke(PLANE_P); ctx.fill(PLANE_P); ctx.restore();
+}
+function gDraw() {
+  var cv = $('trGlobe');
+  if (tr.view !== 'globe' || $('trScrim').hidden || tr.tab !== 'map') return;
+  var rc = cv.getBoundingClientRect(), W = Math.max(10, Math.round(rc.width)), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr); }
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, W);
+  G.mx = W / 2; G.my = W / 2; G.Rz = W * 0.46 * G.z;
+  gBasis();
+  G.th = Math.asin(Math.min(1, W * 0.72 / G.Rz));
+  var P = tr.play, Rz = G.Rz;
+  /* 操作中は粗い地図で描いて軽くし、手を止めたら詳細な地図に戻す */
+  var busy = Date.now() - G.act < 220;
+  var t = (G.z >= 4 && world.hi && !(busy && world.lo)) ? world.hi : world.lo;
+  if (G.z >= 4 && !world.hi) loadHiWorld();
+  if (busy && world.hi && G.z >= 4) { clearTimeout(G.tm); G.tm = setTimeout(gKick, 260); }
+  var setV = visitedNums();
+  var key = [G.lon.toFixed(3), G.lat.toFixed(3), G.z.toFixed(3), W, dpr, t === world.hi ? 'h' : 'l', t ? 1 : 0, Object.keys(setV).join(',')].join('|');
+  if (!G.bg || G.bgKey !== key) {
+    if (!G.bg) G.bg = document.createElement('canvas');
+    G.bg.width = cv.width; G.bg.height = cv.height;
+    var main = ctx;
+    ctx = G.bg.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  /* 海 */
+  var gr = ctx.createRadialGradient(G.mx - Rz * 0.3, G.my - Rz * 0.35, Rz * 0.1, G.mx, G.my, Rz);
+  gr.addColorStop(0, '#1d5a86'); gr.addColorStop(1, '#0a2038');
+  ctx.beginPath(); ctx.arc(G.mx, G.my, Rz, 0, 2 * Math.PI); ctx.fillStyle = gr; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(G.mx, G.my, Rz, 0, 2 * Math.PI); ctx.clip();
+  /* 緯度・経度の線 */
+  var st = G.z >= 6 ? 5 : (G.z >= 2.5 ? 10 : 30), a, b;
+  ctx.beginPath();
+  if (!G.grat) G.grat = {};
+  if (!G.grat[st]) {
+    var gl = [];
+    for (a = -180; a < 180; a += st) { var ln = []; for (b = -85; b <= 85; b += 5) ln.push([a, b]); gl.push(ln); }
+    for (a = -80; a <= 80; a += st) { var lt = []; for (b = -180; b <= 180; b += 5) lt.push([b, a]); gl.push(lt); }
+    G.grat[st] = gl;
+  }
+  G.grat[st].forEach(function (l) { gLine(ctx, l, true); });
+  ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 0.6; ctx.stroke();
+  /* 陸地・訪れた国・国境 */
+  if (t) {
+    ctx.beginPath(); allRings(t).forEach(function (r) { gRing(ctx, r); });
+    ctx.fillStyle = '#2a4d70'; ctx.fill(); ctx.strokeStyle = '#3d6890'; ctx.lineWidth = 0.7; ctx.stroke();
+    var set = setV;
+    if (Object.keys(set).length) {
+      ctx.beginPath();
+      t.countries.forEach(function (c) { if (set[Number(c.id)]) c.rings.forEach(function (r) { gRing(ctx, r); }); });
+      ctx.fillStyle = '#3d86bd'; ctx.fill(); ctx.strokeStyle = '#6fb0e0'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+    if (t.borders.length) { ctx.beginPath(); t.borders.forEach(function (l) { gLine(ctx, l); }); ctx.strokeStyle = 'rgba(160,195,230,.55)'; ctx.lineWidth = 0.5; ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(G.mx, G.my, Rz, 0, 2 * Math.PI); ctx.strokeStyle = 'rgba(140,190,255,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    G.bgKey = key; ctx = main;
+  }
+  ctx.drawImage(G.bg, 0, 0, W, W);
+  /* ルート */
+  var items = gItems(), playing = P.started && P.seq.length, dim = playing ? 0.18 : (tr.flySpeed ? 0.28 : 1);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  items.forEach(function (it) {
+    ctx.globalAlpha = dim; ctx.beginPath(); gTrace(ctx, it.base, 1); ctx.strokeStyle = it.color; ctx.lineWidth = 2; ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  if (playing) {
+    var last = Math.min(P.idx, P.seq.length), i;
+    for (i = P.start; i < last; i++) { ctx.beginPath(); gTrace(ctx, gLeg(P.seq[i]), 1); ctx.strokeStyle = legColor(P.seq[i]); ctx.lineWidth = 3; ctx.stroke(); }
+    if (P.idx < P.seq.length) {
+      var l = P.seq[P.idx], d = gLeg(l), f = Math.max(0, Math.min(1, P.gf || 0));
+      if (f > 0) { ctx.beginPath(); gTrace(ctx, d, f); ctx.strokeStyle = legColor(l); ctx.lineWidth = 3; ctx.stroke(); }
+      gPlane(ctx, d, f, legColor(l));
+    }
+  } else if (tr.flySpeed) {
+    items.forEach(function (it) {
+      var cyc = it.dur + it.gap, x = G.clock + it.ph, ci = Math.floor(x / cyc), p = x - ci * cyc, f = p / it.dur;
+      var d = it.dirs[ci % it.dirs.length], fc = Math.min(1, f);
+      ctx.beginPath(); gTrace(ctx, d, fc); ctx.strokeStyle = it.color; ctx.lineWidth = 2.8; ctx.stroke();
+      if (f <= 1) gPlane(ctx, d, f, it.color);
+    });
+  }
+  /* 空港 */
+  var cnt = tr.cnt || {}, ap = tr.ap || {}, codes = Object.keys(cnt), show = tr.labels || codes.length <= 10 || G.z >= 2.5;
+  G.hits = [];
+  codes.sort(function (p, q) { return cnt[p] - cnt[q]; }).forEach(function (c) {
+    var p = ap[c], v = gVec(p.lon, p.lat, 1);
+    if (gD(v[0], v[1], v[2]) <= 0.03) return;
+    var X = gX(v[0], v[1], v[2]), Y = gY(v[0], v[1], v[2]), r = 3.2 + Math.min(4, Math.sqrt(cnt[c]) * 0.9);
+    ctx.beginPath(); ctx.arc(X, Y, r, 0, 2 * Math.PI); ctx.fillStyle = '#0d1b2a'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    G.hits.push({ x: X, y: Y, r: r + 8, c: c });
+    if (show) {
+      ctx.font = '600 11px -apple-system, sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,20,34,.85)'; ctx.strokeText(c, X + r + 3, Y + 4); ctx.fillStyle = '#fff'; ctx.fillText(c, X + r + 3, Y + 4);
+    }
+  });
+}
+function gLoop(ts) {
+  G.raf = 0;
+  if (tr.view !== 'globe' || $('trScrim').hidden || tr.tab !== 'map') return;
+  if (document.hidden) { G.last = 0; G.raf = requestAnimationFrame(gLoop); return; }
+  var dt = G.last ? Math.min(0.1, (ts - G.last) / 1000) : 0;
+  G.last = ts;
+  var idle = tr.flySpeed && !tr.play.started;
+  if (idle) G.clock += dt * FLY_RATE[tr.flySpeed];
+  if (!tr.play.on) gDraw();
+  if (idle) G.raf = requestAnimationFrame(gLoop);
+}
+function gKick(act) { if (act) G.act = Date.now(); if (tr.view !== 'globe' || G.raf) return; G.last = 0; G.raf = requestAnimationFrame(gLoop); }
+function gFit() {
+  G.fitted = true; G.items = G.items;
+  var pts = [], sx = 0, sy = 0, sz = 0;
+  visibleLegs().forEach(function (l) { if (l.hasRoute) { pts.push(gVec(l.a.lon, l.a.lat, 1), gVec(l.b.lon, l.b.lat, 1)); } });
+  if (!pts.length) { G.lon = 139; G.lat = 30; G.z = 1; gKick(); return; }
+  pts.forEach(function (v) { sx += v[0]; sy += v[1]; sz += v[2]; });
+  var m = Math.hypot(sx, sy, sz);
+  if (m < 0.05) { G.lon = 139; G.lat = 30; G.z = 1; gKick(); return; }
+  sx /= m; sy /= m; sz /= m;
+  G.lon = Math.atan2(sy, sx) * 180 / Math.PI; G.lat = Math.asin(Math.max(-1, Math.min(1, sz))) * 180 / Math.PI;
+  var th = 0;
+  pts.forEach(function (v) { th = Math.max(th, Math.acos(Math.max(-1, Math.min(1, v[0] * sx + v[1] * sy + v[2] * sz)))); });
+  th = Math.min(Math.PI / 2, th * 1.12 + 0.05);
+  G.z = Math.max(1, Math.min(30, 0.98 / Math.sin(th)));
+  gKick();
+}
+function setView(v, noSave) {
+  var was = tr.view;
+  tr.view = v;
+  if (!noSave) try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
+  document.querySelectorAll('#trViewSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-vw') === v)); });
+  $('trSvg').style.display = v === 'globe' ? 'none' : '';
+  $('trGlobe').hidden = v !== 'globe';
+  if (was === v) return;
+  if (tr.play) stopPlay(true);
+  if (v === 'globe') {
+    if (tr.fly.raf) { cancelAnimationFrame(tr.fly.raf); tr.fly.raf = 0; }
+    G.items = null; gFit(); gKick();
+  } else {
+    if (G.raf) { cancelAnimationFrame(G.raf); G.raf = 0; }
+    tr.rect = null; clip.ok = false;
+    if (!$('trScrim').hidden && tr.tab === 'map') { renderMap(false); startFly(); }
+  }
+}
+(function () {
+  var cv = $('trGlobe');
+  function zoomG(f) { G.z = Math.max(1, Math.min(80, G.z * f)); gKick(true); }
+  $('trGlobe').addEventListener('wheel', function (ev) { ev.preventDefault(); zoomG(ev.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+  cv.addEventListener('pointerdown', function (ev) {
+    var now = Date.now();
+    Object.keys(G.ptrs).forEach(function (k) { if (ev.pointerType === 'mouse' || now - G.ptrs[k].t > 1500) delete G.ptrs[k]; });
+    G.ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: now };
+    G.down = { x: ev.clientX, y: ev.clientY, t: now, moved: 0 };
+    var ks = Object.keys(G.ptrs);
+    G.pd = ks.length === 2 ? Math.hypot(G.ptrs[ks[0]].x - G.ptrs[ks[1]].x, G.ptrs[ks[0]].y - G.ptrs[ks[1]].y) : 0;
+  });
+  cv.addEventListener('pointermove', function (ev) {
+    var p = G.ptrs[ev.pointerId];
+    if (!p) return;
+    var now = Date.now(), ks = Object.keys(G.ptrs);
+    if (ks.length === 2) {
+      ks.forEach(function (k) { if (+k !== ev.pointerId && now - G.ptrs[k].t > 400) delete G.ptrs[k]; });
+      ks = Object.keys(G.ptrs);
+    }
+    var dx = ev.clientX - p.x, dy = ev.clientY - p.y;
+    p.x = ev.clientX; p.y = ev.clientY; p.t = now;
+    if (G.down) G.down.moved += Math.abs(dx) + Math.abs(dy);
+    if (ks.length >= 2) {
+      var a = G.ptrs[ks[0]], b = G.ptrs[ks[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (G.pd > 0 && d > 0) { G.z = Math.max(1, Math.min(80, G.z * d / G.pd)); }
+      G.pd = d; gKick(true); return;
+    }
+    var k = 57.2958 / Math.max(G.Rz, 50);
+    G.lon -= dx * k / Math.max(0.25, Math.cos(G.lat * Math.PI / 180));
+    G.lat = Math.max(-85, Math.min(85, G.lat + dy * k));
+    G.lon = ((G.lon + 540) % 360) - 180;
+    gKick(true);
+  });
+  function end(ev) {
+    var wasTap = G.down && G.down.moved < 8 && Date.now() - G.down.t < 500 && Object.keys(G.ptrs).length === 1 && ev.type === 'pointerup';
+    delete G.ptrs[ev.pointerId]; G.pd = 0;
+    if (!wasTap) return;
+    var rc = cv.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top, best = null, bd = 1e9;
+    G.hits.forEach(function (h) { var dd = Math.hypot(h.x - x, h.y - y); if (dd < h.r && dd < bd) { bd = dd; best = h; } });
+    if (best && tr.ap && tr.ap[best.c]) $('trInfo').textContent = apLabel(tr.ap[best.c]) + '(' + (COUNTRY_NAME[COUNTRY_OF[best.c]] || '国・地域の指定なし') + '): 発着 ' + tr.cnt[best.c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
+  }
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
+  document.querySelectorAll('#trViewSeg button').forEach(function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-vw')); }); });
+  window.addEventListener('resize', function () { gKick(); });
+  var sv = ''; try { sv = localStorage.getItem(VIEW_KEY) || ''; } catch (e) {}
+  tr.view = 'flat';
+  if (sv === 'globe') setView('globe', true);
+})();
 
 /* ---- 分析 ---- */
 function renderStatsTab() {
@@ -4034,13 +4474,13 @@ document.querySelectorAll('#trRegionSeg button').forEach(function (b) {
     renderMap(true);
   });
 });
-$('trZoomIn').addEventListener('click', function () { var v = tr.vb; zoomAt(1 / 1.6, v.x + v.w / 2, v.y + v.h / 2); });
-$('trZoomOut').addEventListener('click', function () { var v = tr.vb; zoomAt(1.6, v.x + v.w / 2, v.y + v.h / 2); });
-$('trZoomFit').addEventListener('click', function () { fitView(); });
+$('trZoomIn').addEventListener('click', function () { if (tr.view === 'globe') { G.z = Math.min(80, G.z * 1.6); gKick(true); return; } var v = tr.vb; zoomAt(1 / 1.6, v.x + v.w / 2, v.y + v.h / 2); });
+$('trZoomOut').addEventListener('click', function () { if (tr.view === 'globe') { G.z = Math.max(1, G.z / 1.6); gKick(true); return; } var v = tr.vb; zoomAt(1.6, v.x + v.w / 2, v.y + v.h / 2); });
+$('trZoomFit').addEventListener('click', function () { if (tr.view === 'globe') gFit(); else fitView(); });
 $('trLabelBtn').addEventListener('click', function () {
   tr.labels = !tr.labels;
   this.setAttribute('aria-pressed', String(tr.labels));
-  drawPoints();
+  drawPoints(); gKick();
 });
 $('trSvg').addEventListener('wheel', function (ev) {
   ev.preventDefault();
@@ -4603,4 +5043,5 @@ init();
   } catch (e) {}
 })();
 </script>
-</body></html>
+</body>
+</html>
