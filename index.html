@@ -167,6 +167,7 @@ button { -webkit-tap-highlight-color: transparent; }
   display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 56px;
 }
 .cell:hover { background: var(--fill); }
+.cell.plan { box-shadow: inset 0 0 0 2px #FF3B30; }
 .cell.blank { cursor: default; pointer-events: none; }
 .num {
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
@@ -684,7 +685,7 @@ button.row:hover { background: var(--fill); }
     <div id="rsvPrevHead" class="dayhelp" hidden>読み取った便(内容は直せます。チェックした便を追加します)</div>
     <div class="list" id="rsvList"></div>
     <div id="rsvAddWrap" class="bkbtns" style="padding:8px 12px" hidden><button type="button" id="rsvAdd" class="btn">カレンダーに追加</button></div>
-    <p class="msg">画像の読み取りは間違えやすいため、iPhoneの「テキスト認識」(画像の文字を長押ししてコピー)で貼り付けるほうが正確です。今日以降の便は「搭乗予定」の輪で表示し、搭乗済みの集計には入れません。</p>
+    <p class="msg">画像の読み取りは間違えやすいため、iPhoneの「テキスト認識」(画像の文字を長押ししてコピー)で貼り付けるほうが正確です。今日以降の便は「搭乗予定」として日付に赤い枠で表示し、搭乗済みの集計には入れません。</p>
   </div>
 </div>
 <div id="dcScrim" class="scrim" hidden>
@@ -1194,7 +1195,7 @@ function buildCell(y, m, d, lead, ix) {
   else if (others.length) label += '、他の年の同じ日に' + others.length + '件の出来事';
   return h('button', {
     type: 'button',
-    class: 'cell' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (date === TODAY ? ' today' : ''),
+    class: 'cell' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (date === TODAY ? ' today' : '') + (planned ? ' plan' : ''),
     'data-date': date,
     'aria-pressed': date === state.sel ? 'true' : 'false',
     'aria-label': y + '年' + label,
@@ -1875,7 +1876,7 @@ function buildMiniMonth(y, m, ix) {
     var cls = 'md' + (blue && !plan ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '');
     var msp = h('span', { class: cls, 'data-cat': cat, text: d });
     if (blue && !plan && ycOn && byr) { var yc = yearColor(byr); msp.style.background = yc; msp.style.color = textOn(yc); }
-    if (plan) { var pc = ycOn ? yearColor(String(y)) : '#0A84FF'; msp.style.boxShadow = 'inset 0 0 0 2px ' + pc; msp.style.borderRadius = '50%'; msp.style.fontWeight = '700'; }
+    if (plan) { var pc = ycOn ? yearColor(String(y)) : '#0A84FF'; msp.style.boxShadow = 'inset 0 0 0 2px #FF3B30'; msp.style.borderRadius = '50%'; msp.style.fontWeight = '700'; }
     g.append(msp);
   }
   var cur = y === now.getFullYear() && m === now.getMonth();
@@ -2942,8 +2943,18 @@ var AIRLINES = {
   WN: 'サウスウエスト航空', B6: 'ジェットブルー', AC: 'エア・カナダ', QF: 'カンタス航空', NZ: 'ニュージーランド航空', JQ: 'ジェットスター',
   AK: 'エアアジア', D7: 'エアアジアX', TR: 'スクート', VJ: 'ベトジェット', '3K': 'ジェットスター・アジア', ET: 'エチオピア航空', SA: '南アフリカ航空'
 };
+/* 3レターコード(ICAO)→2レターコード(IATA)。JAL9 も JL9 も同じ「日本航空9便」として扱う */
+var ICAO2 = { JAL: 'JL', ANA: 'NH', JJP: 'GK', APJ: 'MM', SKY: 'BC', ADO: 'HD', SFJ: '7G', JTA: 'NU', ORC: 'OC', VNL: 'JW', SJO: 'IJ', SNJ: '6J',
+  KAL: 'KE', AAR: 'OZ', JJA: '7C', CPA: 'CX', CAL: 'CI', EVA: 'BR', CCA: 'CA', CES: 'MU', CSN: 'CZ', SIA: 'SQ', THA: 'TG', MAS: 'MH', HVN: 'VN',
+  PAL: 'PR', GIA: 'GA', AIC: 'AI', ALK: 'UL', UAE: 'EK', ETD: 'EY', QTR: 'QR', THY: 'TK', FIN: 'AY', BAW: 'BA', VIR: 'VS', DLH: 'LH', AFR: 'AF',
+  KLM: 'KL', SWR: 'LX', AUA: 'OS', SAS: 'SK', IBE: 'IB', ITY: 'AZ', AFL: 'SU', AAL: 'AA', UAL: 'UA', DAL: 'DL', ASA: 'AS', HAL: 'HA', SWA: 'WN',
+  JBU: 'B6', ACA: 'AC', QFA: 'QF', ANZ: 'NZ', JST: 'JQ', AXM: 'AK', XAX: 'D7', TGW: 'TR', VJC: 'VJ', JSA: '3K', ETH: 'ET', SAA: 'SA' };
+function canonNo(no) {
+  var t = String(no || '').toUpperCase().replace(/\s+/g, ''), m = /^([A-Z]{3})(\d{1,4})$/.exec(t);
+  return m && ICAO2[m[1]] ? ICAO2[m[1]] + m[2] : t;
+}
 function airlineOf(no) {
-  var m = /^([A-Z0-9]{2})/.exec(String(no || '').toUpperCase().replace(/\s+/g, ''));
+  var m = /^([A-Z0-9]{2})/.exec(canonNo(no));
   return m ? m[1] : '';
 }
 function airlineName(c) { return AIRLINES[c] ? AIRLINES[c] + ' (' + c + ')' : c; }
@@ -4735,17 +4746,19 @@ function airportsIn(text) {
 }
 function parseReservation(raw) {
   var text = z2h(raw).replace(/\r/g, ''), lines = text.split('\n'), res = [];
-  var fre = /(?:^|[^A-Za-z0-9])([A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})(?![0-9A-Za-z])/g;
+  var fre = /(?:^|[^A-Za-z0-9])([A-Z]{3}|[A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})(?![0-9A-Za-z])/g;
   var hits = [];
   lines.forEach(function (ln, li) {
     var m; fre.lastIndex = 0;
     var up = ln.toUpperCase() === ln || /[A-Z]/.test(ln) ? ln : '';
     while ((m = fre.exec(ln))) {
-      var pre = m[1], no = pre + m[2];
-      var known = AIRLINES[pre] || (/^[A-Z]{2}$/.test(pre) && m[2].length >= 2);
-      if (!known || /^(\d)/.test(pre)) continue;
+      var pre = m[1], no = (pre.length === 3 ? ICAO2[pre] : pre) + m[2];
+      if (pre.length === 3 && !ICAO2[pre]) continue;
+      pre = pre.length === 3 ? pre : pre; var apre = pre.length === 3 ? ICAO2[pre] : pre;
+      var known = AIRLINES[apre] || (/^[A-Z]{2}$/.test(pre) && m[2].length >= 2);
+      if (!known || /^(\d)/.test(apre)) continue;
       if (/^(TEL|FAX|NO|ID|PM|AM|ST|ND|RD|TH)$/.test(pre)) continue;
-      hits.push({ no: no, li: li, pos: m.index });
+      hits.push({ no: no, pre: pre, num: m[2], li: li, pos: m.index });
     }
   });
   hits.forEach(function (h0, k) {
@@ -4757,7 +4770,7 @@ function parseReservation(raw) {
     if (!date) { var ds = findDates(seg); if (ds.length) date = ds[0].v; }
     var times = (seg.match(/(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g) || []).map(function (t) { return t.replace(/^[^\d]/, ''); });
     var segNoNo = seg;
-    hits.forEach(function (hh) { segNoNo = segNoNo.split(hh.no.slice(0, 2)).join('\u0001').replace(new RegExp('\u0001\\s?' + hh.no.slice(2) + '(?!\\d)', 'g'), ' ').split('\u0001').join(hh.no.slice(0, 2)); });
+    hits.forEach(function (hh) { segNoNo = segNoNo.split(hh.pre).join('\u0001').replace(new RegExp('\u0001\\s?' + hh.num + '(?!\\d)', 'g'), ' ').split('\u0001').join(hh.pre); });
     var aps = airportsIn(segNoNo);
     res.push({ on: true, date: date, no: h0.no, from: aps[0] ? aps[0].code : '', to: aps[1] ? aps[1].code : '', dep: times[0] ? pad(+times[0].split(':')[0]) + ':' + times[0].split(':')[1] : '', arr: times[1] ? pad(+times[1].split(':')[0]) + ':' + times[1].split(':')[1] : '' });
   });
@@ -4767,8 +4780,8 @@ function parseReservation(raw) {
 var rsv = { rows: [] };
 function rsvMsg(t, kind) { var m = $('rsvMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 function existingFlight(date, no) {
-  var n = String(no).replace(/\s/g, '').toUpperCase();
-  return state.events.some(function (e) { return flightsOf(e, date).some(function (f) { return String(f.no).replace(/\s/g, '').toUpperCase() === n; }); });
+  var n = canonNo(no);
+  return state.events.some(function (e) { return flightsOf(e, date).some(function (f) { return canonNo(f.no) === n; }); });
 }
 function renderRsv() {
   var box = $('rsvList'); box.textContent = '';
