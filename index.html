@@ -373,6 +373,12 @@ button.row:hover { background: var(--fill); }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
 .trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
 .trlbl { fill: #ffffff; stroke: #0d1b2a; paint-order: stroke; font-weight: 600; pointer-events: none; }
+.trmap.fs { position: fixed; inset: 0; z-index: 9999; border-radius: 0; margin: 0; display: flex; align-items: center; justify-content: center; }
+.trmap.fs canvas { width: min(100vw, 100vh); width: min(100vw, 100dvh); }
+.trmap.fs svg { max-width: 100vw; }
+.trfsclose { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 2; border: 0; border-radius: 10px; background: var(--surface); color: var(--link); font-size: 14px; font-weight: 700; padding: 9px 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); cursor: pointer; }
+.trfsinfo { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 150px; z-index: 2; color: #fff; font-size: 13px; line-height: 1.4; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
+.trmap.fs .trctl { right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
 .trctl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
 .trctl button { min-width: 38px; height: 38px; border: 0; border-radius: 10px; background: var(--surface); color: var(--link); font-size: 16px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); cursor: pointer; padding: 0 8px; }
 .trctl button[aria-pressed="true"] { background: var(--link); color: #fff; }
@@ -655,7 +661,11 @@ button.row:hover { background: var(--fill); }
       <div class="trmap">
         <svg id="trSvg" viewBox="0 0 1000 520" role="img" aria-label="搭乗ルートの世界地図"></svg>
         <canvas id="trGlobe" role="img" aria-label="搭乗ルートの地球儀" hidden></canvas>
+        <button type="button" id="trFsClose" class="trfsclose" hidden>✕ 全画面を閉じる</button>
+        <div id="trFsInfo" class="trfsinfo" hidden></div>
         <div class="trctl">
+          <button type="button" id="trFsPlay" hidden aria-label="時系列再生">▶</button>
+          <button type="button" id="trFsBtn" aria-label="全画面表示">全画面</button>
           <button type="button" id="trZoomIn" aria-label="拡大">＋</button>
           <button type="button" id="trZoomOut" aria-label="縮小">－</button>
           <button type="button" id="trZoomFit" aria-label="ルート全体を表示">全体</button>
@@ -3690,6 +3700,7 @@ function playLabel(i) {
 function setPlayInfo(txt) { var e = $('trPlayInfo'); e.textContent = txt || ''; e.hidden = !txt; }
 function updatePlayBtn() {
   var P = tr.play, b = $('trPlayBtn');
+  if ($('trFsPlay')) $('trFsPlay').textContent = P.on ? '⏸' : '▶';
   b.textContent = P.on ? '⏸ 一時停止' : (P.started && P.idx < P.seq.length ? '▶ 続きを再生' : (P.started ? '↻ もう一度' : '▶ 時系列再生'));
 }
 function clearPlay() {
@@ -4019,6 +4030,7 @@ function renderMap(refit) {
   if (tr.view === 'globe') parts.push('地球儀: ドラッグで回転、ピンチ・ホイール・＋－で拡大縮小できます。');
   $('trInfo').textContent = parts.join(' ');
   if (tr.view === 'globe') { G.items = null; if (refit || !G.fitted) gFit(); else gKick(); }
+  if (tr.fs) fsLayout();
 }
 
 /* ---- 地球儀(平面の地図と切り替え。キャンバスに正射図法で描く) ---- */
@@ -4445,9 +4457,49 @@ function openTr() {
   setTimeout(function () { $('trClose').focus({ preventScroll: true }); }, 0);
 }
 function closeTr() {
+  if (tr.fs) setFs(false);
   $('trScrim').hidden = true;
   $('trOpen').focus({ preventScroll: true });
 }
+/* 全画面表示: 地図(または地球儀)だけを画面いっぱいに出す。対応していない端末でも使えるよう、画面全体を覆う表示で行う */
+function fsLayout() {
+  var m = document.querySelector('.trmap'), sv = $('trSvg');
+  sv.style.width = tr.fs && tr.view !== 'globe' ? 'min(100vw, calc(100dvh * ' + (1 / aspect()).toFixed(4) + '))' : '';
+  $('trFsClose').hidden = !tr.fs; $('trFsPlay').hidden = !tr.fs; $('trFsBtn').hidden = !!tr.fs;
+}
+function fsInfoSync() {
+  var el = $('trFsInfo'), pi = $('trPlayInfo'), t = '';
+  if (tr.fs) {
+    if (!pi.hidden && pi.textContent) t = pi.textContent;
+    else if (/発着/.test($('trInfo').textContent)) t = $('trInfo').textContent;
+  }
+  el.textContent = t; el.hidden = !t;
+  $('trFsPlay').textContent = tr.play && tr.play.on ? '⏸' : '▶';
+}
+function setFs(on) {
+  on = !!on;
+  if (on === !!tr.fs) return;
+  var m = document.querySelector('.trmap');
+  if (on) {
+    tr.fsHome = { p: m.parentNode, n: m.nextSibling };
+    document.body.append(m); m.classList.add('fs'); tr.fs = true;
+    try { if (m.requestFullscreen) { var pr = m.requestFullscreen(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
+  } else {
+    tr.fs = false; m.classList.remove('fs');
+    if (tr.fsHome) tr.fsHome.p.insertBefore(m, tr.fsHome.n);
+    try { if (document.fullscreenElement && document.exitFullscreen) { var p2 = document.exitFullscreen(); if (p2 && p2.catch) p2.catch(function () {}); } } catch (e) {}
+  }
+  fsLayout(); fsInfoSync();
+  tr.rect = null; clip.ok = false;
+  setTimeout(function () { tr.rect = null; clip.ok = false; if (tr.view === 'globe') gKick(); else if (!$('trScrim').hidden && tr.tab === 'map') renderMap(false); }, 60);
+}
+$('trFsBtn').addEventListener('click', function () { setFs(true); });
+$('trFsClose').addEventListener('click', function () { setFs(false); });
+$('trFsPlay').addEventListener('click', function () { $('trPlayBtn').click(); setTimeout(fsInfoSync, 50); });
+document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && tr.fs) setFs(false); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tr.fs) { ev.stopImmediatePropagation(); ev.preventDefault(); setFs(false); } }, true);
+new MutationObserver(fsInfoSync).observe($('trInfo'), { childList: true, characterData: true, subtree: true });
+new MutationObserver(fsInfoSync).observe($('trPlayInfo'), { childList: true, characterData: true, subtree: true, attributes: true });
 $('trOpen').addEventListener('click', openTr);
 $('trClose').addEventListener('click', closeTr);
 $('trScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('trScrim')) closeTr(); });
