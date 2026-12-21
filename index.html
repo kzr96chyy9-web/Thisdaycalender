@@ -306,10 +306,14 @@ button.row:hover { background: var(--fill); }
 .flt { background: var(--bg); border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
 .flt .l1 { display: flex; gap: 6px; align-items: center; }
 .flt .l2 { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em; gap: 6px; }
+.viamap { touch-action: none; margin: 4px 0 8px; }
+.viamap svg { display: block; width: 100%; height: auto; max-height: 52vh; }
+.viabtn { border: 0; background: transparent; color: var(--link); text-align: left; font-size: 14px; min-height: 30px; cursor: pointer; padding: 0; }
 .flt .x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--fill); color: var(--accent); cursor: pointer; font-size: 18px; line-height: 1; }
 .flt .order { flex: none; font-size: 12px; color: var(--muted); }
 .addflt { border: 0; background: transparent; color: var(--link); text-align: left; font-weight: 600; min-height: 36px; cursor: pointer; padding: 0; }
 .flights { margin-top: 4px; display: grid; gap: 4px; }
+.flt select { min-width: 0; flex: none; max-width: none; width: 8.6em; height: 36px; border: 0; border-radius: 8px; background: var(--fill); color: var(--fg); padding: 0 6px; font-size: 14px; }
 .fl { background: var(--fill); border-radius: 8px; padding: 4px 8px; font-size: 14px; overflow-wrap: anywhere; }
 .fl b { color: var(--c, var(--fg)); margin-right: 8px; }
 .delrow { text-align: center; padding: 0; }
@@ -721,6 +725,22 @@ button.row:hover { background: var(--fill); }
     <div class="list" id="ycList"></div>
   </div>
 </div>
+<div id="viaScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="viaTitle">
+    <div class="sheet-head">
+      <button type="button" id="viaCancel" class="textbtn">キャンセル</button>
+      <h2 id="viaTitle">航路を編集</h2>
+      <button type="button" id="viaDone" class="textbtn strong r">完了</button>
+    </div>
+    <div class="dayhelp">地図をタップして通過点を追加 / 点をドラッグで移動 / 点をタップで削除</div>
+    <div class="trmap viamap"><svg id="viaSvg" viewBox="0 0 1000 520" role="img" aria-label="航路の編集用の地図"></svg></div>
+    <p id="viaInfo" class="msg"></p>
+    <div class="bkbtns" style="padding:0 4px 4px"><button type="button" id="viaClear" class="btn">直行に戻す</button></div>
+    <div class="dayhelp">よく使う航路(目安・地図で調整できます)</div>
+    <div class="bkbtns" id="viaPresets" style="padding:0 4px 10px"></div>
+    <p class="msg">ここで変えた航路は、地図・地球儀・時系列再生の線に反映されます。搭乗マイルや回数の計算は、これまで通り区間(出発地→到着地)で行います。</p>
+  </div>
+</div>
 <div id="apScrim" class="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apTitle">
     <div class="sheet-head">
@@ -881,6 +901,7 @@ var state = {
   cat: 'other',
   dayNotes: {},
   flights: {},
+  moves: {},
   confirmExamples: false,
   busy: false,
   focusDate: null,
@@ -1024,12 +1045,32 @@ var FKEYS = ['no', 'from', 'dep', 'to', 'arr'];
 function cleanFlight(f) {
   var o = {};
   FKEYS.forEach(function (k) { o[k] = typeof (f && f[k]) === 'string' ? f[k].trim().slice(0, 40) : ''; });
+  if (f && Array.isArray(f.via)) {
+    var vv = f.via.filter(function (q) { return Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number' && isFinite(q[0]) && isFinite(q[1]) && Math.abs(q[0]) <= 360 && Math.abs(q[1]) <= 85; })
+      .slice(0, 8).map(function (q) { return [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100]; });
+    if (vv.length) o.via = vv;
+  }
   return o;
 }
 function hasFlight(f) { return FKEYS.some(function (k) { return f[k]; }); }
 function flightsOf(e, date) {
   var a = e && e.flights && typeof e.flights === 'object' ? e.flights[date] : null;
   return Array.isArray(a) ? a.map(cleanFlight).filter(hasFlight) : [];
+}
+/* 列車・バス・船など、飛行機以外の移動。搭乗の集計や地図には入れず、その日の予定として記録する */
+var MODES = [['train', '電車・新幹線', '🚄'], ['bus', 'バス', '🚌'], ['ship', '船・フェリー', '⛴'], ['car', 'タクシー・車', '🚕'], ['other', 'その他', '🧭']];
+var MAX_MOVES = 10;
+function modeInfo(k) { for (var i = 0; i < MODES.length; i++) if (MODES[i][0] === k) return MODES[i]; return MODES[4]; }
+function cleanMove(f) {
+  var o = {}, m = f && typeof f.mode === 'string' ? f.mode : '';
+  o.mode = MODES.some(function (x) { return x[0] === m; }) ? m : 'train';
+  ['no', 'from', 'dep', 'to', 'arr'].forEach(function (k) { o[k] = typeof (f && f[k]) === 'string' ? f[k].trim().slice(0, 40) : ''; });
+  return o;
+}
+function hasMove(f) { return ['no', 'from', 'dep', 'to', 'arr'].some(function (k) { return f[k]; }); }
+function movesOf(e, date) {
+  var a = e && e.moves && typeof e.moves === 'object' ? e.moves[date] : null;
+  return Array.isArray(a) ? a.map(cleanMove).filter(hasMove) : [];
 }
 /* 搭乗日の判定: 搭乗便が入力されている日。便名だけを日ごとのメモに書いた日(JL529 など)も搭乗日として扱う。 */
 var FLIGHT_RE = /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/i;
@@ -1361,7 +1402,14 @@ function eventRow(e, atDate) {
       var left = [f.from, f.dep].filter(Boolean).join(' ');
       var right = [f.to, f.arr].filter(Boolean).join(' ');
       var route = left || right ? (left || '?') + ' → ' + (right || '?') : '';
-      return h('div', { class: 'fl' }, h('b', { text: f.no || '搭乗便' }), route);
+      return h('div', { class: 'fl' }, h('b', { text: f.no || '搭乗便' }), route + (f.via && f.via.length ? ' ・航路編集済' : ''));
+    }))) : null,
+    atDate && movesOf(e, atDate).length ? h.apply(null, ['div', { class: 'flights' }].concat(movesOf(e, atDate).map(function (f) {
+      var left = [f.from, f.dep].filter(Boolean).join(' ');
+      var right = [f.to, f.arr].filter(Boolean).join(' ');
+      var route = left || right ? (left || '?') + ' → ' + (right || '?') : '';
+      var mi = modeInfo(f.mode);
+      return h('div', { class: 'fl' }, h('b', { text: mi[2] + ' ' + (f.no || mi[1]) }), route);
     }))) : null,
     h('div', { class: 'meta', text: CAT_LABEL[catOf(e)] }),
     e.note ? h('div', { class: 'note', text: e.note }) : null);
@@ -1582,7 +1630,27 @@ function flightRow(date, k, md) {
       } })),
     h('div', { class: 'l2' }, field('from', '出発地(例 羽田)', '出発地'), field('dep', '', '出発時刻', 'time')),
     h('div', { class: 'l2' }, field('to', '到着地(例 新千歳)', '到着地'), field('arr', '', '到着時刻', 'time')),
+    h('button', { type: 'button', class: 'viabtn', text: (f.via && f.via.length ? '航路: 通過点 ' + f.via.length + ' 点(編集)' : '航路を編集(直行)'), onclick: function () { openVia(date, k); } }),
     note);
+}
+function moveRow(date, k, md) {
+  var f = state.moves[date][k];
+  function field(key, ph, label, type) {
+    var inp = h('input', { type: type || 'text', maxlength: '40', autocomplete: 'off', placeholder: ph, 'aria-label': md + 'の' + (k + 1) + '件目の移動 ' + label });
+    inp.value = f[key] || '';
+    inp.addEventListener('input', function () { f[key] = inp.value; });
+    return inp;
+  }
+  var sel = h('select', { 'aria-label': md + 'の' + (k + 1) + '件目の移動手段' });
+  MODES.forEach(function (m) { var o = h('option', { value: m[0], text: m[2] + ' ' + m[1] }); if (m[0] === f.mode) o.selected = true; sel.append(o); });
+  sel.addEventListener('change', function () { f.mode = sel.value; });
+  return h('div', { class: 'flt mv' },
+    h('div', { class: 'l1' }, sel, field('no', '列車名・路線(例 のぞみ1号)', '列車名・路線'),
+      h('button', { type: 'button', class: 'x', 'aria-label': md + 'の' + (k + 1) + '件目の移動を削除', text: '×', onclick: function () {
+        state.moves[date].splice(k, 1); renderDayRows();
+      } })),
+    h('div', { class: 'l2' }, field('from', '出発地(例 東京)', '出発地'), field('dep', '', '出発時刻', 'time')),
+    h('div', { class: 'l2' }, field('to', '到着地(例 新大阪)', '到着地'), field('arr', '', '到着時刻', 'time')));
 }
 function renderDayRows(focusId) {
   var n = durOf(), s = $('fStart').value;
@@ -1591,12 +1659,13 @@ function renderDayRows(focusId) {
   list.textContent = '';
   wrap.hidden = !(n >= 1 && n <= MAX_SPAN);
   if (wrap.hidden) return;
-  $('dayHelp').textContent = n > 1 ? '日ごとのメモと搭乗便' : '搭乗便';
+  $('dayHelp').textContent = n > 1 ? '日ごとのメモ・搭乗便・列車など' : '搭乗便・列車など';
   for (var i = 0; i < n; i++) {
     (function (date) {
       var p = parse(date), wd = dow(p.y, p.m, p.d);
       var md = (p.m + 1) + '月' + p.d + '日';
       if (!Array.isArray(state.flights[date])) state.flights[date] = [];
+      if (!Array.isArray(state.moves[date])) state.moves[date] = [];
       var block = h('div', { class: 'dblock' },
         h('div', { class: 'dhead' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''), text: md + '(' + DOW[wd] + ')' }));
       if (n > 1) {
@@ -1610,6 +1679,13 @@ function renderDayRows(focusId) {
         block.append(h('button', { type: 'button', class: 'addflt', text: '＋ 搭乗便を追加', onclick: function () {
           state.flights[date].push({ no: '', from: '', dep: '', to: '', arr: '' });
           renderDayRows('fl-' + date + '-' + (state.flights[date].length - 1));
+        } }));
+      }
+      state.moves[date].forEach(function (_, k) { block.append(moveRow(date, k, md)); });
+      if (state.moves[date].length < MAX_MOVES) {
+        block.append(h('button', { type: 'button', class: 'addflt', text: '＋ 列車・バス・船などを追加', onclick: function () {
+          state.moves[date].push({ mode: 'train', no: '', from: '', dep: '', to: '', arr: '' });
+          renderDayRows();
         } }));
       }
       list.append(block);
@@ -1646,6 +1722,7 @@ function openSheet(e, focusDate) {
   state.editing = e ? e.id : null;
   state.dayNotes = {};
   state.flights = {};
+  state.moves = {};
   if (e && e.dayNotes && typeof e.dayNotes === 'object') {
     Object.keys(e.dayNotes).forEach(function (k) { if (typeof e.dayNotes[k] === 'string') state.dayNotes[k] = e.dayNotes[k]; });
   }
@@ -1653,6 +1730,9 @@ function openSheet(e, focusDate) {
     Object.keys(e.flights).forEach(function (k) {
       if (Array.isArray(e.flights[k])) state.flights[k] = e.flights[k].map(cleanFlight);
     });
+  }
+  if (e && e.moves && typeof e.moves === 'object') {
+    Object.keys(e.moves).forEach(function (k) { if (Array.isArray(e.moves[k])) state.moves[k] = e.moves[k].map(cleanMove); });
   }
   var start = e ? e.date : state.sel;
   $('sheetTitle').textContent = e ? 'イベントを編集' : '新規イベント';
@@ -1745,7 +1825,7 @@ async function submitForm() {
   if (end < start) { fmsg('終了日は開始日以降の日付にしてください。', 'err'); $('fEnd').focus(); return; }
   if (daysBetween(start, end) + 1 > MAX_SPAN) { fmsg('期間は最長' + MAX_SPAN + '日までです。', 'err'); $('fEnd').focus(); return; }
   var old = state.editing ? state.events.find(function (x) { return x.id === state.editing; }) : null;
-  var dayNotes = {}, flights = {};
+  var dayNotes = {}, flights = {}, moves = {};
   for (var i = 0, span = daysBetween(start, end); i <= span; i++) {
     var dd = i === 0 ? start : addDays(start, i);
     var tx = (state.dayNotes[dd] || '').trim();
@@ -1756,12 +1836,16 @@ async function submitForm() {
       return x < y ? -1 : x > y ? 1 : 0;
     });
     if (fl.length) flights[dd] = fl;
+    var mv = (state.moves[dd] || []).map(cleanMove).filter(hasMove).slice(0, MAX_MOVES);
+    mv.sort(function (a, b) { var x = a.dep || '99:99', y = b.dep || '99:99'; return x < y ? -1 : x > y ? 1 : 0; });
+    if (mv.length) moves[dd] = mv;
   }
   var data = {
     date: start,
     endDate: end,
     dayNotes: dayNotes,
     flights: flights,
+    moves: moves,
     title: title,
     note: $('fNote').value.trim(),
     cat: state.cat,
@@ -2254,6 +2338,14 @@ function normalizeEvent(raw) {
       if (a.length) fl[k] = a;
     });
   }
+  var mvs = {};
+  if (raw.moves && typeof raw.moves === 'object') {
+    Object.keys(raw.moves).forEach(function (k) {
+      if (!parse(k) || !Array.isArray(raw.moves[k])) return;
+      var a = raw.moves[k].slice(0, MAX_MOVES).map(cleanMove).filter(hasMove);
+      if (a.length) mvs[k] = a;
+    });
+  }
   return {
     id: (typeof raw.id === 'string' && raw.id && raw.id.length <= 100 && raw.id.indexOf('/') < 0) ? raw.id : '',
     date: date,
@@ -2263,6 +2355,7 @@ function normalizeEvent(raw) {
     cat: CAT_KEYS.indexOf(raw.cat) >= 0 ? raw.cat : 'other',
     dayNotes: dn,
     flights: fl,
+    moves: mvs,
     createdAt: (typeof raw.createdAt === 'number' && isFinite(raw.createdAt)) ? raw.createdAt : Date.now(),
     example: false
   };
@@ -2978,11 +3071,11 @@ function applyRouteTimes(legs) {
   var known = {};
   legs.forEach(function (l) {
     l.auto = false;
-    if (l.hasRoute && l.min !== null) (known[pairKey(l)] || (known[pairKey(l)] = [])).push(l);
+    if (l.hasRoute && l.min !== null) (known[pairKey(l) + '|' + (l.vk || '')] || (known[pairKey(l) + '|' + (l.vk || '')] = [])).push(l);
   });
   legs.forEach(function (l) {
     if (!l.hasRoute || l.min !== null) return;
-    var list = known[pairKey(l)];
+    var list = known[pairKey(l) + '|' + (l.vk || '')];
     if (!list) return;
     var best = null, bestScore = 0;
     list.forEach(function (k) {
@@ -3006,7 +3099,7 @@ function collectLegs() {
         fls.forEach(function (f) {
           var a = resolveAirport(f.from), b = resolveAirport(f.to);
           legs.push({ date: d, y: d.slice(0, 4), no: f.no, air: airlineOf(f.no), a: a, b: b, hasRoute: !!(a && b),
-                      fromRaw: f.from, toRaw: f.to, auto: false,
+                      fromRaw: f.from, toRaw: f.to, auto: false, via: f.via || null, vk: f.via ? JSON.stringify(f.via) : '',
                       mi: a && b ? tpmMiles(a, b) : null, min: durationMin(f.dep, f.arr, a, b, d) });
         });
       } else {
@@ -3202,6 +3295,16 @@ function gcPoints(a, b) {
     var t = i / n, A = Math.sin((1 - t) * om) / Math.sin(om), B = Math.sin(t * om) / Math.sin(om);
     var v = [A * v1[0] + B * v2[0], A * v1[1] + B * v2[1], A * v1[2] + B * v2[2]];
     out.push([Math.atan2(v[1], v[0]) / r, Math.asin(Math.max(-1, Math.min(1, v[2]))) / r]);
+  }
+  return out;
+}
+/* 通過点(via)を通る航路の点列。via がなければ直行(大圏航路) */
+function routePts(a, b, via) {
+  if (!via || !via.length) return gcPoints(a, b);
+  var nodes = [a].concat(via.map(function (p) { return { lon: p[0], lat: p[1] }; }), [b]), out = [];
+  for (var i = 0; i + 1 < nodes.length; i++) {
+    var seg = gcPoints(nodes[i], nodes[i + 1]);
+    out = out.concat(i ? seg.slice(1) : seg);
   }
   return out;
 }
@@ -3550,7 +3653,7 @@ function routeColorMap(legs) {
 }
 /* ルート線を曲線にする: 2地点を結ぶ線を、進行方向に関係なく「北(上)側」にふくらませる。
    同じ区間は行きも帰りも同じ線になり、別の区間とは重なりにくくなる。長い区間ほどふくらみは相対的に控えめ */
-function curvePoly(pts, directed) {
+function curvePoly(pts, directed, straight) {
   var q = [], prev = null, off = 0;
   pts.forEach(function (p) {
     var lon = p[0];
@@ -3561,7 +3664,7 @@ function curvePoly(pts, directed) {
   if (L < 1e-6) return q;
   var nx = -cy / L, ny = cx / L;
   if (!directed && (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx > 0))) { nx = -nx; ny = -ny; }
-  var amp = L * 0.15 / (1 + L / 260);
+  var amp = straight ? 0 : L * 0.15 / (1 + L / 260);
   return q.map(function (m, i) {
     var t = n ? i / n : 0, w = Math.sin(Math.PI * t) * amp;
     return [m[0] + nx * w, m[1] + ny * w];
@@ -3685,7 +3788,7 @@ function legColor(l) {
 }
 function playLegData(l) {
   if (l._pp && l._ppMode === tr.colorBy) return l._pp;
-  var poly = curvePoly(gcPoints(l.a, l.b), tr.colorBy === 'dep'), cum = [0], len = 0, minx = 1e9, maxx = -1e9;
+  var poly = curvePoly(routePts(l.a, l.b, l.via), tr.colorBy === 'dep', !!l.via), cum = [0], len = 0, minx = 1e9, maxx = -1e9;
   poly.forEach(function (m, j) {
     if (j) { len += Math.hypot(m[0] - poly[j - 1][0], m[1] - poly[j - 1][1]); cum.push(len); }
     if (m[0] < minx) minx = m[0]; if (m[0] > maxx) maxx = m[0];
@@ -3941,13 +4044,13 @@ function drawArcs() {
   var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {}, flyItems = [];
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var pk = pairKey(l), k = byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk;
-    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, n: 0, f: 0, r: 0 });
+    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '');
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, n: 0, f: 0, r: 0 });
     go.n++; if (l.a.code === go.a.code) go.f++; else go.r++;
   });
   Object.keys(groups).sort().forEach(function (k) {
     var o = groups[k];
-    var pts = gcPoints(o.a, o.b), d = '', poly = curvePoly(pts, byDep);
+    var pts = routePts(o.a, o.b, o.via), d = '', poly = curvePoly(pts, byDep, !!o.via);
     ARC_COPIES.forEach(function (dx) { d += polyPath(poly, dx); });
     var col = byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y));
     flyItems.push({ poly: poly, color: col, f: o.f, r: o.r });
@@ -4116,10 +4219,10 @@ function gMakeD(vec) {
   for (i = 1; i < n; i++) { len += Math.hypot(vec[i * 3] - vec[i * 3 - 3], vec[i * 3 + 1] - vec[i * 3 - 2], vec[i * 3 + 2] - vec[i * 3 - 1]); cum.push(len); }
   return { v: vec, n: n, cum: cum, len: len };
 }
-function gArc(a, b) {
-  var pts = gcPoints(a, b), n = pts.length, vec = new Float32Array(n * 3), r = Math.PI / 180;
+function gArc(a, b, via) {
+  var pts = routePts(a, b, via), n = pts.length, vec = new Float32Array(n * 3), r = Math.PI / 180;
   var v1 = gVec(a.lon, a.lat, 1), v2 = gVec(b.lon, b.lat, 1), om = Math.acos(Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2])));
-  var h = 0.1 * Math.min(1, om / 1.5);
+  var h = (via ? 0.05 : 0.1) * Math.min(1, om / 1.5);
   for (var i = 0; i < n; i++) { var q = gVec(pts[i][0], pts[i][1], 1 + h * Math.sin(Math.PI * i / (n - 1))); vec[i * 3] = q[0]; vec[i * 3 + 1] = q[1]; vec[i * 3 + 2] = q[2]; }
   var d = gMakeD(vec); d.lenU = om / Math.PI * MAPW / 2; d.dur = Math.max(1.2, Math.min(5, 1.2 + d.lenU / 120));
   return d;
@@ -4129,18 +4232,18 @@ function gRev(d) {
   for (var i = 0; i < n; i++) { vec[i * 3] = d.v[(n - 1 - i) * 3]; vec[i * 3 + 1] = d.v[(n - 1 - i) * 3 + 1]; vec[i * 3 + 2] = d.v[(n - 1 - i) * 3 + 2]; }
   var r = gMakeD(vec); r.lenU = d.lenU; r.dur = d.dur; return r;
 }
-function gLeg(l) { return l._gd || (l._gd = gArc(l.a, l.b)); }
+function gLeg(l) { return l._gd || (l._gd = gArc(l.a, l.b, l.via)); }
 function gItems() {
   if (G.items) return G.items;
   var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {};
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var pk = pairKey(l), k = byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk;
-    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, f: 0, r: 0 });
+    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '');
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, f: 0, r: 0 });
     if (l.a.code === go.a.code) go.f++; else go.r++;
   });
   G.items = Object.keys(groups).sort().slice(0, 120).map(function (k, i) {
-    var o = groups[k], fw = gArc(o.a, o.b), dirs = [];
+    var o = groups[k], fw = gArc(o.a, o.b, o.via), dirs = [];
     if (o.f) dirs.push(fw);
     if (o.r) dirs.push(gRev(fw));
     var dur = Math.max(1.8, Math.min(7, 1.8 + fw.lenU / 90));
@@ -4364,6 +4467,152 @@ function setView(v, noSave) {
   var sv = ''; try { sv = localStorage.getItem(VIEW_KEY) || ''; } catch (e) {}
   tr.view = 'flat';
   if (sv === 'globe') setView('globe', true);
+})();
+
+/* ---- 便ごとの航路の編集(飛行機が通った道すじを、通過点で自分で変える) ---- */
+var VIA_PRESETS = [
+  { name: '中央アジア経由(日本〜欧州の南回り)', pts: [[112, 39], [78, 42], [50, 41]] },
+  { name: 'アラスカ・北極経由(日本〜欧州の北回り)', pts: [[165, 47], [-175, 56], [-150, 66], [-90, 78], [-30, 70]] }
+];
+var VIA = { f: null, a: null, b: null, w: [], drag: -1, moved: false };
+function invMiller(y) { return (2.5 * Math.atan(Math.exp(y / 1.25)) - 0.625 * Math.PI) * 180 / Math.PI; }
+function viaNodes() { return [VIA.a].concat(VIA.w.map(function (p) { return { lon: p[0], lat: p[1] }; }), [VIA.b]); }
+function viaUnwrap(nodes) {
+  var off = 0, prev = null;
+  return nodes.map(function (n) {
+    var lon = n.lon;
+    if (prev !== null) { var dd = lon - prev; if (dd > 180) off -= 360; else if (dd < -180) off += 360; }
+    prev = lon;
+    return mapXY(lon + off, n.lat);
+  });
+}
+function viaKm(nodes) { var s = 0; for (var i = 1; i < nodes.length; i++) s += greatCircleKm(nodes[i - 1], nodes[i]); return s; }
+function renderVia() {
+  var svg = $('viaSvg'), nodes = viaNodes(), q = viaUnwrap(nodes), i;
+  svg.textContent = '';
+  var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  q.forEach(function (m) { minx = Math.min(minx, m[0]); maxx = Math.max(maxx, m[0]); miny = Math.min(miny, m[1]); maxy = Math.max(maxy, m[1]); });
+  var w = Math.max(110, (maxx - minx) * 1.5), hgt = w / 1.6;
+  if ((maxy - miny) * 1.4 > hgt) { hgt = (maxy - miny) * 1.4; w = hgt * 1.6; }
+  var cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+  VIA.vb = { x: cx - w / 2, y: cy - hgt / 2, w: w, h: hgt };
+  svg.setAttribute('viewBox', VIA.vb.x.toFixed(2) + ' ' + VIA.vb.y.toFixed(2) + ' ' + w.toFixed(2) + ' ' + hgt.toFixed(2));
+  var k = w / Math.max(300, svg.getBoundingClientRect().width || 300);
+  VIA.k = k;
+  var bg = svgEl('rect', { x: VIA.vb.x - 5000, y: VIA.vb.y - 5000, width: 10000 + w, height: 10000 + hgt, fill: '#0d1b2a' });
+  svg.append(bg);
+  if (world.lo) {
+    var d = '';
+    allRings(world.lo).forEach(function (ring) {
+      [-MAPW, 0, MAPW].forEach(function (dx) {
+        var s = '';
+        for (var j = 0; j < ring.length; j++) { var m = mapXY(ring[j][0], ring[j][1]); s += (j ? 'L' : 'M') + (m[0] + dx).toFixed(1) + ',' + m[1].toFixed(1); }
+        d += s + 'Z';
+      });
+    });
+    svg.append(svgEl('path', { d: d, fill: '#2a4d70', stroke: '#3d6890', 'stroke-width': (0.6 * k).toFixed(3) }));
+  }
+  /* 直行(点線)と、いまの航路 */
+  var direct = curvePoly(gcPoints(VIA.a, VIA.b), false, true), dd2 = '';
+  direct.forEach(function (m, j) { dd2 += (j ? 'L' : 'M') + m[0].toFixed(2) + ',' + m[1].toFixed(2); });
+  svg.append(svgEl('path', { d: dd2, fill: 'none', stroke: '#9fb4c8', 'stroke-width': (1.4 * k).toFixed(3), 'stroke-dasharray': (5 * k) + ' ' + (4 * k), opacity: 0.8 }));
+  if (VIA.w.length) {
+    var pl = curvePoly(routePts(VIA.a, VIA.b, VIA.w), false, true), d3 = '';
+    pl.forEach(function (m, j) { d3 += (j ? 'L' : 'M') + m[0].toFixed(2) + ',' + m[1].toFixed(2); });
+    svg.append(svgEl('path', { d: d3, fill: 'none', stroke: '#ffb020', 'stroke-width': (2.6 * k).toFixed(3), 'stroke-linejoin': 'round' }));
+  }
+  [VIA.a, VIA.b].forEach(function (p, j) {
+    var m = q[j ? q.length - 1 : 0];
+    svg.append(svgEl('circle', { cx: m[0], cy: m[1], r: (5 * k).toFixed(3), fill: '#fff', stroke: '#0d1b2a', 'stroke-width': (1.5 * k).toFixed(3) }));
+    var t = svgEl('text', { x: (m[0] + 7 * k).toFixed(3), y: (m[1] + 4 * k).toFixed(3), 'font-size': (12 * k).toFixed(3), fill: '#fff', stroke: '#0d1b2a', 'stroke-width': (3 * k).toFixed(3), 'paint-order': 'stroke', 'font-weight': 600 });
+    t.textContent = p.code; svg.append(t);
+  });
+  for (i = 0; i < VIA.w.length; i++) {
+    var m = q[i + 1], c = svgEl('circle', { cx: m[0], cy: m[1], r: (9 * k).toFixed(3), fill: '#ffb020', stroke: '#fff', 'stroke-width': (2 * k).toFixed(3), 'data-i': i, style: 'cursor:grab' });
+    svg.append(c);
+    var t2 = svgEl('text', { x: m[0], y: (m[1] + 4 * k).toFixed(3), 'font-size': (11 * k).toFixed(3), fill: '#1a1a1a', 'text-anchor': 'middle', 'font-weight': 700, 'pointer-events': 'none' });
+    t2.textContent = i + 1; svg.append(t2);
+  }
+  var dir = greatCircleKm(VIA.a, VIA.b), tot = viaKm(nodes);
+  $('viaInfo').textContent = VIA.w.length
+    ? '通過点 ' + VIA.w.length + ' 点 / 直行 ' + Math.round(dir).toLocaleString() + ' km → この航路 約 ' + Math.round(tot).toLocaleString() + ' km(+' + Math.round((tot / dir - 1) * 100) + '%)'
+    : '直行(大圏航路)です。地図をタップして通過点を追加します。';
+}
+function viaPoint(ev) {
+  var svg = $('viaSvg'), pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  var m = svg.getScreenCTM();
+  if (!m) return null;
+  var p = pt.matrixTransform(m.inverse());
+  var lon = p.x / MAPW * 360 - 180, lat = invMiller(millerY(LAT_TOP) - p.y / MAPS);
+  lon = ((lon + 540) % 360 + 360) % 360 - 180;
+  return { x: p.x, y: p.y, lon: Math.round(lon * 100) / 100, lat: Math.max(-80, Math.min(84, Math.round(lat * 100) / 100)) };
+}
+function openVia(date, k) {
+  var f = state.flights[date][k], a = resolveAirport(f.from), b = resolveAirport(f.to);
+  if (!a || !b) { fmsg('出発地と到着地を空港として入力してから、航路を編集してください。', 'err'); return; }
+  VIA.f = f; VIA.a = a; VIA.b = b; VIA.w = (f.via || []).map(function (p) { return [p[0], p[1]]; });
+  $('viaTitle').textContent = (f.no ? f.no + ' ' : '') + a.name + ' → ' + b.name;
+  $('viaScrim').hidden = false;
+  renderVia();
+  if (!world.lo) loadWorld(function (ok) { if (ok && !$('viaScrim').hidden) renderVia(); });
+}
+function closeVia(save) {
+  if (save && VIA.f) {
+    if (VIA.w.length) VIA.f.via = VIA.w.map(function (p) { return [p[0], p[1]]; }); else delete VIA.f.via;
+    renderDayRows();
+  }
+  $('viaScrim').hidden = true; VIA.f = null;
+}
+(function () {
+  var svg = $('viaSvg');
+  svg.addEventListener('pointerdown', function (ev) {
+    var p = viaPoint(ev); if (!p) return;
+    var tg = ev.target;
+    VIA.moved = false;
+    if (tg && tg.getAttribute && tg.getAttribute('data-i') !== null) {
+      VIA.drag = +tg.getAttribute('data-i'); VIA.px = ev.clientX; VIA.py = ev.clientY;
+      try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+      return;
+    }
+    /* 空いている所をタップ: いちばん近い区間に通過点を差し込む */
+    var nodes = viaNodes(), q = viaUnwrap(nodes), best = 0, bd = 1e18;
+    for (var i = 0; i + 1 < q.length; i++) {
+      var ax = q[i][0], ay = q[i][1], bx = q[i + 1][0], by = q[i + 1][1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)), ex = ax + dx * t - p.x, ey = ay + dy * t - p.y, dd = ex * ex + ey * ey;
+      if (dd < bd) { bd = dd; best = i; }
+    }
+    if (VIA.w.length >= 8) { fmsg('通過点は8点までです。', 'err'); return; }
+    VIA.w.splice(best, 0, [p.lon, p.lat]);
+    renderVia();
+  });
+  svg.addEventListener('pointermove', function (ev) {
+    if (VIA.drag < 0) return;
+    if (Math.abs(ev.clientX - VIA.px) + Math.abs(ev.clientY - VIA.py) > 5) VIA.moved = true;
+    if (!VIA.moved) return;
+    var p = viaPoint(ev); if (!p) return;
+    VIA.w[VIA.drag] = [p.lon, p.lat];
+    renderVia();
+  });
+  function up(ev) {
+    if (VIA.drag < 0) return;
+    if (!VIA.moved && ev.type === 'pointerup') { VIA.w.splice(VIA.drag, 1); renderVia(); }
+    VIA.drag = -1;
+  }
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  $('viaClear').addEventListener('click', function () { VIA.w = []; renderVia(); });
+  $('viaDone').addEventListener('click', function () { closeVia(true); });
+  $('viaCancel').addEventListener('click', function () { closeVia(false); });
+  VIA_PRESETS.forEach(function (pr, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = pr.name;
+    b.addEventListener('click', function () {
+      var pts = pr.pts.map(function (p) { return [p[0], p[1]]; });
+      var d0 = greatCircleKm(VIA.a, { lon: pts[0][0], lat: pts[0][1] }), d1 = greatCircleKm(VIA.b, { lon: pts[0][0], lat: pts[0][1] });
+      if (d1 < d0) pts.reverse();
+      VIA.w = pts; renderVia();
+    });
+    $('viaPresets').append(b);
+  });
 })();
 
 /* ---- 分析 ---- */
