@@ -175,6 +175,9 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .cell.sun .num { color: var(--sun); }
 .cell.sat .num { color: var(--sat); }
+.cell.hol .num { color: var(--sun); }
+.dhead.hol { color: var(--sun); }
+.dayhol { color: var(--sun); font-weight: 700; }
 .cell.today .num { color: var(--accent); font-weight: 700; }
 .cell[aria-pressed="true"] .num { background: var(--fg); color: var(--bg); font-weight: 700; }
 .cell.today[aria-pressed="true"] .num { background: var(--accent); color: var(--on-accent); }
@@ -512,7 +515,7 @@ button.row:hover { background: var(--fill); }
       <div class="dayhead">
         <div class="dh-main">
           <div id="dayFull" class="d"></div>
-          <div class="sub"><span id="todayChip" class="todaychip" hidden>今日</span><span id="dayEra"></span></div>
+          <div class="sub"><span id="todayChip" class="todaychip" hidden>今日</span><span id="dayEra"></span><span id="dayHol" class="dayhol" hidden></span></div>
         </div>
         <div class="daynav">
           <button type="button" id="dayPrev" class="iconbtn sm" aria-label="前の日">‹</button>
@@ -844,6 +847,55 @@ function parse(s) {
 }
 function dim(y, m) { return utc(y, m + 1, 0).getUTCDate(); }
 function dow(y, m, d) { return utc(y, m, d).getUTCDay(); }
+/* 日本の祝日(内閣府の定め。春分・秋分は計算式。1985〜2099年に対応。振替休日・国民の休日も含む) */
+var HOL_CACHE = {};
+function nthMonday(y, m0, n) { var f = utc(y, m0, 1).getUTCDay(); return 1 + (8 - f) % 7 + (n - 1) * 7; }
+function jpHolidays(y) {
+  if (HOL_CACHE[y]) return HOL_CACHE[y];
+  var H = {};
+  if (y < 1985 || y > 2099) return (HOL_CACHE[y] = H);
+  function put(m, d, name) { H[ymd(y, m - 1, d)] = name; }
+  var k = Math.floor((y - 1980) / 4), sp = Math.floor(20.8431 + 0.242194 * (y - 1980) - k), au = Math.floor(23.2488 + 0.242194 * (y - 1980) - k);
+  put(1, 1, '元日');
+  put(1, y >= 2000 ? nthMonday(y, 0, 2) : 15, '成人の日');
+  if (y >= 1967) put(2, 11, '建国記念の日');
+  if (y >= 2020) put(2, 23, '天皇誕生日'); else if (y >= 1989 && y <= 2018) put(12, 23, '天皇誕生日');
+  put(3, sp, '春分の日');
+  put(4, 29, y >= 2007 ? '昭和の日' : (y >= 1989 ? 'みどりの日' : '天皇誕生日'));
+  put(5, 3, '憲法記念日');
+  if (y >= 2007) put(5, 4, 'みどりの日');
+  put(5, 5, 'こどもの日');
+  if (y === 2020) put(7, 23, '海の日'); else if (y === 2021) put(7, 22, '海の日');
+  else if (y >= 2003) put(7, nthMonday(y, 6, 3), '海の日'); else if (y >= 1996) put(7, 20, '海の日');
+  if (y === 2020) put(8, 10, '山の日'); else if (y === 2021) put(8, 8, '山の日'); else if (y >= 2016) put(8, 11, '山の日');
+  put(9, y >= 2003 ? nthMonday(y, 8, 3) : 15, '敬老の日');
+  put(9, au, '秋分の日');
+  if (y === 2020) put(7, 24, 'スポーツの日'); else if (y === 2021) put(7, 23, 'スポーツの日');
+  else if (y >= 2022) put(10, nthMonday(y, 9, 2), 'スポーツの日');
+  else if (y >= 2000) put(10, nthMonday(y, 9, 2), '体育の日'); else put(10, 10, '体育の日');
+  put(11, 3, '文化の日');
+  put(11, 23, '勤労感謝の日');
+  if (y === 2019) { put(5, 1, '休日(天皇の即位日)'); put(10, 22, '即位礼正殿の儀'); }
+  /* 日曜に当たった祝日は、次の祝日でない日が振替休日 */
+  Object.keys(H).sort().forEach(function (ds) {
+    var p = parse(ds);
+    if (dow(p.y, p.m, p.d) !== 0) return;
+    var t = addDays(ds, 1);
+    while (H[t]) t = addDays(t, 1);
+    if (t.slice(0, 4) === String(y)) H[t] = '振替休日';
+  });
+  /* 前日と翌日が祝日にはさまれた平日は国民の休日 */
+  for (var i = 0; i < 366; i++) {
+    var d0 = addDays(y + '-01-01', i);
+    if (d0.slice(0, 4) !== String(y) || H[d0]) continue;
+    var pp = parse(d0);
+    if (dow(pp.y, pp.m, pp.d) === 0) continue;
+    var pv = addDays(d0, -1), nx = addDays(d0, 1);
+    if ((H[pv] || (pv.slice(0, 4) !== String(y) && jpHolidays(+pv.slice(0, 4))[pv])) && (H[nx] || (nx.slice(0, 4) !== String(y) && jpHolidays(+nx.slice(0, 4))[nx]))) H[d0] = '国民の休日';
+  }
+  return (HOL_CACHE[y] = H);
+}
+function holidayName(date) { return jpHolidays(+date.slice(0, 4))[date] || ''; }
 function addDays(s, n) {
   var p = parse(s);
   var t = utc(p.y, p.m, p.d + n);
@@ -1237,7 +1289,8 @@ function buildCell(y, m, d, lead, ix) {
     var t = fls.length ? fls.map(function (f) { return f.no || '搭乗'; }).join('・') : dnote;
     if (t) { gn = t; gnEv = exact[k]; }
   }
-  var label = (m + 1) + '月' + d + '日 ' + DOW[wd] + '曜日';
+  var hol = holidayName(date);
+  var label = (m + 1) + '月' + d + '日 ' + DOW[wd] + '曜日' + (hol ? '、' + hol : '');
   if (gn) label += '、メモ: ' + gn;
   if (planned) label += '、搭乗予定あり';
   if (boarding) label += '、搭乗あり';
@@ -1246,7 +1299,7 @@ function buildCell(y, m, d, lead, ix) {
   else if (others.length) label += '、他の年の同じ日に' + others.length + '件の出来事';
   return h('button', {
     type: 'button',
-    class: 'cell' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (date === TODAY ? ' today' : '') + (planned ? ' plan' : ''),
+    class: 'cell' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (hol ? ' hol' : '') + (date === TODAY ? ' today' : '') + (planned ? ' plan' : ''),
     'data-date': date,
     'aria-pressed': date === state.sel ? 'true' : 'false',
     'aria-label': y + '年' + label,
@@ -1431,6 +1484,8 @@ function renderDay(ix) {
   $('todayChip').hidden = state.sel !== TODAY;
   $('dayFull').textContent = (p.m + 1) + '月' + p.d + '日 ' + DOW[wd] + '曜日';
   $('dayEra').textContent = p.y + '年' + (wareki(p) ? '(' + wareki(p) + ')' : '');
+  var holN = holidayName(state.sel);
+  $('dayHol').textContent = holN; $('dayHol').hidden = !holN;
 
   var loading = !state.fresh && state.events.length === 0;
   var exact = ix.byDate.get(state.sel) || [];
@@ -1667,7 +1722,7 @@ function renderDayRows(focusId) {
       if (!Array.isArray(state.flights[date])) state.flights[date] = [];
       if (!Array.isArray(state.moves[date])) state.moves[date] = [];
       var block = h('div', { class: 'dblock' },
-        h('div', { class: 'dhead' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''), text: md + '(' + DOW[wd] + ')' }));
+        h('div', { class: 'dhead' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (holidayName(date) ? ' hol' : ''), text: md + '(' + DOW[wd] + ')' }));
       if (n > 1) {
         var inp = h('input', { type: 'text', id: 'dn-' + date, maxlength: '120', autocomplete: 'off', placeholder: 'この日のメモ(宿泊先、移動など)', 'aria-label': md + 'のメモ' });
         inp.value = state.dayNotes[date] || '';
