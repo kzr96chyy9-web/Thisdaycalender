@@ -661,7 +661,7 @@ button.row:hover { background: var(--fill); }
         <button type="button" data-fs="2" aria-pressed="true">中速</button>
         <button type="button" data-fs="3" aria-pressed="false">高速</button>
       </span></div>
-      <div class="trplay"><button type="button" id="trPlayBtn" class="btn" aria-label="時系列で再生">▶ 時系列再生</button>
+      <div class="trplay"><button type="button" id="trPlayBtn" class="btn" aria-label="時系列で再生">▶ 時系列再生</button><button type="button" id="trAllBtn" class="btn" hidden aria-label="全フライトを再生(地図を開いたときの表示に戻す)">✈ 全フライト</button>
         <span class="trplayw"><input type="range" id="trPlayRange" min="0" max="0" value="0" step="1" aria-label="再生を始める搭乗(古い順)"><span id="trPlayTicks" class="trticks" aria-hidden="true"></span></span></div>
       <div id="trPlayInfo" class="msg" hidden></div>
       <div id="trDepLeg" class="yleg" role="group" aria-label="出発空港の色(タップで色を変更)" hidden></div>
@@ -672,6 +672,7 @@ button.row:hover { background: var(--fill); }
         <div id="trFsInfo" class="trfsinfo" hidden></div>
         <div class="trctl">
           <button type="button" id="trFsPlay" hidden aria-label="時系列再生">▶</button>
+          <button type="button" id="trFsAll" hidden aria-label="全フライトを再生">✈ 全</button>
           <button type="button" id="trFsBtn" aria-label="全画面表示">全画面</button>
           <button type="button" id="trZoomIn" aria-label="拡大">＋</button>
           <button type="button" id="trZoomOut" aria-label="縮小">－</button>
@@ -3859,6 +3860,8 @@ function setPlayInfo(txt) { var e = $('trPlayInfo'); e.textContent = txt || ''; 
 function updatePlayBtn() {
   var P = tr.play, b = $('trPlayBtn');
   if ($('trFsPlay')) $('trFsPlay').textContent = P.on ? '⏸' : '▶';
+  $('trAllBtn').hidden = !P.started;
+  $('trFsAll').hidden = !(P.started && tr.fs);
   b.textContent = P.on ? '⏸ 一時停止' : (P.started && P.idx < P.seq.length ? '▶ 続きを再生' : (P.started ? '↻ もう一度' : '▶ 時系列再生'));
 }
 function clearPlay() {
@@ -4013,6 +4016,13 @@ function togglePlay() {
   P.raf = requestAnimationFrame(playFrame);
 }
 $('trPlayBtn').addEventListener('click', togglePlay);
+/* 再生のあと、地図を開いたときと同じ「全フライト」の表示に戻す */
+function showAllFlights() {
+  stopPlay(true);
+  if (tr.view === 'globe') gFit(); else { fitView(); startFly(); }
+}
+$('trAllBtn').addEventListener('click', showAllFlights);
+$('trFsAll').addEventListener('click', showAllFlights);
 /* 「過去からの一覧」の1便から再生を始める: 絞り込みを解除し、その便を開始位置にして再生する */
 function playFromLeg(leg) {
   var seqOk = function () { return tr.play.seq.findIndex(function (x) { return x.date === leg.date && x.no === leg.no && x.a.code === leg.a.code && x.b.code === leg.b.code; }); };
@@ -4787,20 +4797,18 @@ function setFs(on) {
   if (on) {
     tr.fsHome = { p: m.parentNode, n: m.nextSibling };
     document.body.append(m); m.classList.add('fs'); tr.fs = true;
-    try { if (m.requestFullscreen) { var pr = m.requestFullscreen(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
   } else {
     tr.fs = false; m.classList.remove('fs');
     if (tr.fsHome) tr.fsHome.p.insertBefore(m, tr.fsHome.n);
-    try { if (document.fullscreenElement && document.exitFullscreen) { var p2 = document.exitFullscreen(); if (p2 && p2.catch) p2.catch(function () {}); } } catch (e) {}
   }
   fsLayout(); fsInfoSync();
   tr.rect = null; clip.ok = false;
-  setTimeout(function () { tr.rect = null; clip.ok = false; if (tr.view === 'globe') gKick(); else if (!$('trScrim').hidden && tr.tab === 'map') renderMap(false); }, 60);
+  function redo() { tr.rect = null; clip.ok = false; if (G.bg) G.bgKey = ''; if (tr.view === 'globe') gKick(); else if (!$('trScrim').hidden && tr.tab === 'map') { renderMap(false); startFly(); } updatePlayBtn(); }
+  setTimeout(redo, 60); setTimeout(redo, 350);
 }
 $('trFsBtn').addEventListener('click', function () { setFs(true); });
 $('trFsClose').addEventListener('click', function () { setFs(false); });
 $('trFsPlay').addEventListener('click', function () { $('trPlayBtn').click(); setTimeout(fsInfoSync, 50); });
-document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && tr.fs) setFs(false); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tr.fs) { ev.stopImmediatePropagation(); ev.preventDefault(); setFs(false); } }, true);
 new MutationObserver(fsInfoSync).observe($('trInfo'), { childList: true, characterData: true, subtree: true });
 new MutationObserver(fsInfoSync).observe($('trPlayInfo'), { childList: true, characterData: true, subtree: true, attributes: true });
