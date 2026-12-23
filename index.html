@@ -673,6 +673,7 @@ button.row:hover { background: var(--fill); }
         <div class="trctl">
           <button type="button" id="trFsPlay" hidden aria-label="時系列再生">▶</button>
           <button type="button" id="trFsAll" hidden aria-label="全フライトを再生">✈ 全</button>
+          <button type="button" id="trCompass" hidden aria-label="北を上に戻す"><span id="trCompassA" style="display:inline-block">▲</span>北</button>
           <button type="button" id="trFsBtn" aria-label="全画面表示">全画面</button>
           <button type="button" id="trZoomIn" aria-label="拡大">＋</button>
           <button type="button" id="trZoomOut" aria-label="縮小">－</button>
@@ -4203,15 +4204,19 @@ function renderMap(refit) {
 
 /* ---- 地球儀(平面の地図と切り替え。キャンバスに正射図法で描く) ---- */
 var VIEW_KEY = 'konohi-calendar-mapview';
-var G = { act: 0, lon: 139, lat: 30, z: 1, raf: 0, last: 0, clock: 0, items: null, ptrs: {}, pd: 0, fitted: false, Rz: 200, hits: [], leg: {} };
+var G = { rot: 0, vx: 0, vy: 0, act: 0, lon: 139, lat: 30, z: 1, raf: 0, last: 0, clock: 0, items: null, ptrs: {}, pd: 0, fitted: false, Rz: 200, hits: [], leg: {} };
 function gVec(lon, lat, s) { var r = Math.PI / 180, c = Math.cos(lat * r); return [c * Math.cos(lon * r) * s, c * Math.sin(lon * r) * s, Math.sin(lat * r) * s]; }
 function gBasis() {
   var r = Math.PI / 180, l = G.lon * r, p = G.lat * r;
   G.cx = Math.cos(p) * Math.cos(l); G.cy = Math.cos(p) * Math.sin(l); G.cz = Math.sin(p);
-  G.ex = -Math.sin(l); G.ey = Math.cos(l);
-  G.ux = -Math.sin(p) * Math.cos(l); G.uy = -Math.sin(p) * Math.sin(l); G.uz = Math.cos(p);
+  var e0x = -Math.sin(l), e0y = Math.cos(l), u0x = -Math.sin(p) * Math.cos(l), u0y = -Math.sin(p) * Math.sin(l), u0z = Math.cos(p);
+  G.e0 = [e0x, e0y, 0]; G.u0 = [u0x, u0y, u0z];
+  /* ひねり(画面の回転): 画面の右向き・上向きを角度 rot だけ回す */
+  var cr = Math.cos(G.rot), sr = Math.sin(G.rot);
+  G.ex = e0x * cr - u0x * sr; G.ey = e0y * cr - u0y * sr; G.ez = -u0z * sr;
+  G.ux = e0x * sr + u0x * cr; G.uy = e0y * sr + u0y * cr; G.uz = u0z * cr;
 }
-function gX(x, y, z) { return G.mx + (x * G.ex + y * G.ey) * G.Rz; }
+function gX(x, y, z) { return G.mx + (x * G.ex + y * G.ey + z * G.ez) * G.Rz; }
 function gY(x, y, z) { return G.my - (x * G.ux + y * G.uy + z * G.uz) * G.Rz; }
 function gD(x, y, z) { return x * G.cx + y * G.cy + z * G.cz; }
 function ringVecs(ring) {
@@ -4254,7 +4259,7 @@ function gRing(ctx, ring) {
     var idx = (s + k) % m, x = v[idx * 3], y = v[idx * 3 + 1], z = v[idx * 3 + 2], d = gD(x, y, z);
     if (k && ((d >= 0) !== (pd >= 0))) {
       var t = pd / (pd - d), wx = px + (x - px) * t, wy = py + (y - py) * t, wz = pz + (z - pz) * t;
-      var sx = (wx * G.ex + wy * G.ey), sy = (wx * G.ux + wy * G.uy + wz * G.uz), hh = Math.hypot(sx, sy) || 1;
+      var sx = (wx * G.ex + wy * G.ey + wz * G.ez), sy = (wx * G.ux + wy * G.uy + wz * G.uz), hh = Math.hypot(sx, sy) || 1;
       var lx = G.mx + sx / hh * G.Rz, ly = G.my - sy / hh * G.Rz, ang = Math.atan2(ly - G.my, lx - G.mx);
       if (d < 0) { ctx.lineTo(lx, ly); exitA = ang; hidden = true; }
       else {
@@ -4354,6 +4359,7 @@ function gDraw() {
   G.mx = W / 2; G.my = W / 2; G.Rz = W * 0.46 * G.z;
   gBasis();
   G.th = Math.asin(Math.min(1, W * 0.72 / G.Rz));
+  var ca = $('trCompassA'); if (ca) ca.style.transform = 'rotate(' + (-G.rot).toFixed(3) + 'rad)';
   var P = tr.play, Rz = G.Rz;
   /* 操作中は粗い地図で描いて軽くし、手を止めたら詳細な地図に戻す */
   var busy = Date.now() - G.act < 220;
@@ -4451,7 +4457,7 @@ function gLoop(ts) {
 }
 function gKick(act) { if (act) G.act = Date.now(); if (tr.view !== 'globe' || G.raf) return; G.last = 0; G.raf = requestAnimationFrame(gLoop); }
 function gFit() {
-  G.fitted = true; G.items = G.items;
+  G.fitted = true; G.rot = 0; G.items = G.items;
   var pts = [], sx = 0, sy = 0, sz = 0;
   visibleLegs().forEach(function (l) { if (l.hasRoute) { pts.push(gVec(l.a.lon, l.a.lat, 1), gVec(l.b.lon, l.b.lat, 1)); } });
   if (!pts.length) { G.lon = 139; G.lat = 30; G.z = 1; gKick(); return; }
@@ -4473,6 +4479,7 @@ function setView(v, noSave) {
   document.querySelectorAll('#trViewSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-vw') === v)); });
   $('trSvg').style.display = v === 'globe' ? 'none' : '';
   $('trGlobe').hidden = v !== 'globe';
+  $('trCompass').hidden = v !== 'globe';
   if (was === v) return;
   if (tr.play) stopPlay(true);
   if (v === 'globe') {
@@ -4495,7 +4502,11 @@ function setView(v, noSave) {
     G.down = { x: ev.clientX, y: ev.clientY, t: now, moved: 0 };
     var ks = Object.keys(G.ptrs);
     G.pd = ks.length === 2 ? Math.hypot(G.ptrs[ks[0]].x - G.ptrs[ks[1]].x, G.ptrs[ks[0]].y - G.ptrs[ks[1]].y) : 0;
+    G.pa = ks.length === 2 ? Math.atan2(G.ptrs[ks[1]].y - G.ptrs[ks[0]].y, G.ptrs[ks[1]].x - G.ptrs[ks[0]].x) : 0;
+    G.vx = 0; G.vy = 0; G.twist = ev.pointerType === 'mouse' && (ev.shiftKey || ev.ctrlKey || ev.button === 2);
+    if (G.inr) { cancelAnimationFrame(G.inr); G.inr = 0; }
   });
+  cv.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
   cv.addEventListener('pointermove', function (ev) {
     var p = G.ptrs[ev.pointerId];
     if (!p) return;
@@ -4510,18 +4521,56 @@ function setView(v, noSave) {
     if (ks.length >= 2) {
       var a = G.ptrs[ks[0]], b = G.ptrs[ks[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
       if (G.pd > 0 && d > 0) { G.z = Math.max(0.35, Math.min(80, G.z * d / G.pd)); }
+      var ang = Math.atan2(b.y - a.y, b.x - a.x), da = ang - G.pa;
+      while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      G.rot -= da; G.pa = ang;
       G.pd = d; gKick(true); return;
     }
-    var k = 57.2958 / Math.max(G.Rz, 50);
-    G.lon -= dx * k / Math.max(0.25, Math.cos(G.lat * Math.PI / 180));
-    G.lat = Math.max(-85, Math.min(85, G.lat + dy * k));
+    if (G.twist) {
+      var rc0 = cv.getBoundingClientRect(), cx0 = rc0.left + rc0.width / 2, cy0 = rc0.top + rc0.height / 2;
+      var a1 = Math.atan2(ev.clientY - dy - cy0, ev.clientX - dx - cx0), a2 = Math.atan2(ev.clientY - cy0, ev.clientX - cx0), dd2 = a2 - a1;
+      while (dd2 > Math.PI) dd2 -= 2 * Math.PI; while (dd2 < -Math.PI) dd2 += 2 * Math.PI;
+      G.rot -= dd2; gKick(true); return;
+    }
+    var k = 57.2958 / Math.max(G.Rz, 50), cr = Math.cos(G.rot), sr = Math.sin(G.rot);
+    var mx = dx, my = -dy, ux = mx * cr + my * sr, uy = -mx * sr + my * cr;
+    var dlon = -ux * k / Math.max(0.25, Math.cos(G.lat * Math.PI / 180)), dlat = -uy * k;
+    G.lon += dlon; G.lat = Math.max(-85, Math.min(85, G.lat + dlat));
     G.lon = ((G.lon + 540) % 360) - 180;
+    var tn = performance.now(), dtm = Math.max(1, tn - (G.vt || tn));
+    G.vx = 0.6 * G.vx + 0.4 * dlon / dtm; G.vy = 0.6 * G.vy + 0.4 * dlat / dtm; G.vt = tn;
     gKick(true);
   });
   function end(ev) {
     var wasTap = G.down && G.down.moved < 8 && Date.now() - G.down.t < 500 && Object.keys(G.ptrs).length === 1 && ev.type === 'pointerup';
     delete G.ptrs[ev.pointerId]; G.pd = 0;
+    /* 指を離したあとも、勢いで少し回り続ける */
+    if (!wasTap && ev.type === 'pointerup' && !Object.keys(G.ptrs).length && !G.twist && performance.now() - (G.vt || 0) < 90 && Math.hypot(G.vx, G.vy) > 0.004) {
+      var lt = performance.now();
+      (function step(t) {
+        var dt = Math.min(40, t - lt); lt = t;
+        G.lon += G.vx * dt; G.lat = Math.max(-85, Math.min(85, G.lat + G.vy * dt)); G.lon = ((G.lon + 540) % 360) - 180;
+        var f = Math.pow(0.94, dt / 16); G.vx *= f; G.vy *= f;
+        gKick(true);
+        G.inr = Math.hypot(G.vx, G.vy) > 0.003 && tr.view === 'globe' ? requestAnimationFrame(step) : 0;
+      })(lt);
+    }
+    G.vt = 0;
     if (!wasTap) return;
+    /* 2回タップ: タップした場所を中心にして拡大 */
+    var nowT = Date.now(), rc1 = cv.getBoundingClientRect(), tx = ev.clientX - rc1.left, ty = ev.clientY - rc1.top;
+    if (G.lt && nowT - G.lt.t < 320 && Math.hypot(tx - G.lt.x, ty - G.lt.y) < 30) {
+      G.lt = null;
+      var uu = (tx - G.mx) / G.Rz, ww = (G.my - ty) / G.Rz, cr2 = Math.cos(G.rot), sr2 = Math.sin(G.rot);
+      var qx = uu * cr2 + ww * sr2, qy = -uu * sr2 + ww * cr2, rr = qx * qx + qy * qy;
+      if (rr < 1) {
+        var qz = Math.sqrt(1 - rr), vx = qx * G.e0[0] + qy * G.u0[0] + qz * G.cx, vy = qx * G.e0[1] + qy * G.u0[1] + qz * G.cy, vz = qy * G.u0[2] + qz * G.cz;
+        G.lon = Math.atan2(vy, vx) * 180 / Math.PI; G.lat = Math.asin(Math.max(-1, Math.min(1, vz))) * 180 / Math.PI;
+        G.z = Math.min(80, G.z * 1.8); gKick(true);
+        return;
+      }
+    }
+    G.lt = { t: nowT, x: tx, y: ty };
     var rc = cv.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top, best = null, bd = 1e9;
     G.hits.forEach(function (h) { var dd = Math.hypot(h.x - x, h.y - y); if (dd < h.r && dd < bd) { bd = dd; best = h; } });
     if (best && tr.ap && tr.ap[best.c]) $('trInfo').textContent = apLabel(tr.ap[best.c]) + '(' + (COUNTRY_NAME[COUNTRY_OF[best.c]] || '国・地域の指定なし') + '): 発着 ' + tr.cnt[best.c] + '回' + (tr.year ? '(' + tr.year + '年)' : '');
@@ -4529,6 +4578,7 @@ function setView(v, noSave) {
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
   document.querySelectorAll('#trViewSeg button').forEach(function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-vw')); }); });
   window.addEventListener('resize', function () { gKick(); });
+  $('trCompass').addEventListener('click', function () { G.rot = 0; gKick(true); });
   var sv = ''; try { sv = localStorage.getItem(VIEW_KEY) || ''; } catch (e) {}
   tr.view = 'flat';
   if (sv === 'globe') setView('globe', true);
