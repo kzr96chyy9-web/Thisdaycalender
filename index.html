@@ -393,7 +393,14 @@ button.row:hover { background: var(--fill); }
 .trarc { fill: none; stroke-linecap: round; opacity: .85; }
 .trpt { fill: #0d1b2a; stroke: #ffffff; cursor: pointer; }
 .trlbl { fill: #ffffff; stroke: #0d1b2a; paint-order: stroke; font-weight: 600; pointer-events: none; }
-.trmap.fs { position: fixed; inset: 0; z-index: 9999; border-radius: 0; margin: 0; display: flex; align-items: center; justify-content: center; }
+.trmap.fs { position: absolute; inset: 0; z-index: 5; border-radius: 0; margin: 0; display: flex; align-items: center; justify-content: center; }
+/* 全画面: 地図を別の場所へ移さず、旅の記録のシートそのものを画面いっぱいにして地図以外を隠す(iPadで移動時に黒くなるのを避ける) */
+#trScrim.fsmode { padding: 0; align-items: stretch; }
+#trScrim.fsmode .trsheet { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; padding: 0; overflow: hidden; background: #0d1b2a; animation: none; }
+#trScrim.fsmode .trsheet > :not(#trMapWrap) { display: none; }
+#trScrim.fsmode #trMapWrap { height: 100%; padding: 0; margin: 0; }
+#trScrim.fsmode #trMapWrap > :not(.trmap) { display: none; }
+.trfsclose, .trctl button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .trmap.fs canvas { width: min(100vw, 100vh); width: min(100vw, 100dvh); }
 .trmap.fs svg { max-width: 100vw; }
 .trfsclose { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 2; border: 0; border-radius: 10px; background: var(--surface); color: var(--link); font-size: 14px; font-weight: 700; padding: 9px 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); cursor: pointer; }
@@ -5021,21 +5028,28 @@ function fsInfoSync() {
 function setFs(on) {
   on = !!on;
   if (on === !!tr.fs) return;
-  var m = document.querySelector('.trmap');
+  var m = document.querySelector('.trmap'), sc = $('trScrim'), sh = document.querySelector('#trScrim .trsheet');
   if (on) {
-    tr.fsHome = { p: m.parentNode, n: m.nextSibling };
-    document.body.append(m); m.classList.add('fs'); tr.fs = true;
+    tr.fsTop = sh.scrollTop;
+    sc.classList.add('fsmode'); m.classList.add('fs'); tr.fs = true;
   } else {
-    tr.fs = false; m.classList.remove('fs');
-    if (tr.fsHome) tr.fsHome.p.insertBefore(m, tr.fsHome.n);
+    tr.fs = false; m.classList.remove('fs'); sc.classList.remove('fsmode');
+    sh.scrollTop = tr.fsTop || 0;
   }
+  tr.ptrs = {}; tr.pinch = 0; G.ptrs = {};
   fsLayout(); fsInfoSync();
   tr.rect = null; clip.ok = false;
   function redo() { tr.rect = null; clip.ok = false; if (G.bg) G.bgKey = ''; if (tr.view === 'globe') gKick(); else if (!$('trScrim').hidden && tr.tab === 'map') { renderMap(false); startFly(); } updatePlayBtn(); }
   setTimeout(redo, 60); setTimeout(redo, 350);
 }
 $('trFsBtn').addEventListener('click', function () { setFs(true); });
-$('trFsClose').addEventListener('click', function () { setFs(false); });
+(function () {
+  /* iPadでclickが届かない場合に備え、touchendでも閉じる(二重実行は setFs 側で無視される) */
+  var b = $('trFsClose');
+  b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); setFs(false); });
+  b.addEventListener('touchend', function (ev) { ev.preventDefault(); ev.stopPropagation(); setFs(false); });
+  b.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+})();
 $('trFsPlay').addEventListener('click', function () { $('trPlayBtn').click(); setTimeout(fsInfoSync, 50); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && tr.fs) { ev.stopImmediatePropagation(); ev.preventDefault(); setFs(false); } }, true);
 new MutationObserver(fsInfoSync).observe($('trInfo'), { childList: true, characterData: true, subtree: true });
