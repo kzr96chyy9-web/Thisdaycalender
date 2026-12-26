@@ -353,6 +353,13 @@ button.row:hover { background: var(--fill); }
 .sttile .u { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 3px 0 2px; }
 .sttile .sub { font-size: 12px; color: var(--muted); min-height: 1.3em; }
 .sty .sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: normal; padding-bottom: 2px; }
+.cvbox { padding: 12px; }
+.cvbig { font-size: 15px; margin-bottom: 8px; } .cvbig b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.cvbar { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; margin-bottom: 8px; } .cvbar i { display: block; height: 100%; background: var(--link); border-radius: 4px; }
+.cvgrid { display: grid; grid-template-columns: 30px repeat(31, 1fr); gap: 2px; align-items: center; margin: 4px 0 8px; }
+.cvh { font-size: 8px; color: var(--muted); text-align: center; overflow: visible; white-space: nowrap; line-height: 1; }
+.cvm { font-size: 11px; color: var(--muted); }
+.cvc { aspect-ratio: 1; border-radius: 2px; background: var(--fill); } .cvc.on { background: var(--link); }
 .strow { display: flex; justify-content: space-between; gap: 12px; padding: 12px; font-size: 15px; }
 .strow span:first-child { color: var(--muted); }
 .sty { display: grid; grid-template-columns: 52px 1fr 48px 48px; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -633,9 +640,16 @@ button.row:hover { background: var(--fill); }
     <div class="trtabs"><span class="seg" id="stViewSeg" role="group" aria-label="搭乗実績の表示">
       <button type="button" data-sv="years" aria-pressed="true">年ごと</button>
       <button type="button" data-sv="all" aria-pressed="false">過去からの一覧</button>
+      <button type="button" data-sv="cover" aria-pressed="false">搭乗日の割合</button>
     </span></div>
     <div id="stYearsWrap"><div class="dayhelp">年ごとの搭乗実績</div>
     <div class="list" id="stYears"></div></div>
+    <div id="stCoverWrap" hidden>
+      <div class="dayhelp">初めての搭乗から今日までの、搭乗した日の割合</div>
+      <div class="list"><div class="cvbox" id="cvAll"></div></div>
+      <div class="dayhelp">全ての年の搭乗日を「月日」で1年に重ねた表(色のついた日は、どこかの年で搭乗したことのある日)</div>
+      <div class="list"><div class="cvbox" id="cvYear"></div></div>
+    </div>
     <div id="stAllWrap" hidden>
       <div class="dayhelp" id="stAllHead">搭乗した便の一覧</div>
       <div class="bkbtns" style="padding:0 12px 8px"><button type="button" id="stSort" class="btn">新しい順にする</button></div>
@@ -3140,6 +3154,7 @@ function renderStats() {
   }
   $('stCover').textContent = cover.join(' ');
   renderStAll(b);
+  renderCover(b);
 
   var box = $('stYears');
   box.textContent = '';
@@ -3198,10 +3213,42 @@ function renderStAll(b) {
     box.append(row);
   });
 }
+/* 搭乗日の割合: ①初搭乗から今日まで ②全ての年を「月日」で重ねた1年(うるう日の2/29は数えない) */
+function renderCover(b) {
+  var all = $('cvAll'), yr = $('cvYear');
+  all.textContent = ''; yr.textContent = '';
+  var seen = {}, past = [];
+  b.dates.forEach(function (d) { if (d <= TODAY && !seen[d]) { seen[d] = 1; past.push(d); } });
+  if (!past.length) { all.append(h('div', { class: 'msg', text: 'まだ搭乗した日の記録がありません。' })); return; }
+  past.sort();
+  function ut(d) { var a = d.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]); }
+  var span = Math.round((ut(TODAY) - ut(past[0])) / 86400000) + 1, n = past.length, pct = Math.round(n / span * 1000) / 10;
+  all.append(h('div', { class: 'cvbig' }, h('b', { text: fmtInt(span) }), document.createTextNode(' 日中 '), h('b', { text: fmtInt(n) }), document.createTextNode(' 日(' + pct + '%)')));
+  var bar = h('div', { class: 'cvbar' }, h('i', {})); bar.firstChild.style.width = Math.max(0.5, Math.min(100, n / span * 100)) + '%';
+  all.append(bar);
+  all.append(h('div', { class: 'msg', text: jpDate(past[0]) + ' 〜 ' + jpDate(TODAY) + '(今日を含む)。同じ日に何便乗っても1日です。' }));
+  var md = {}, cnt = 0;
+  past.forEach(function (d) { var k = d.slice(5); if (k !== '02-29' && !md[k]) { md[k] = 1; cnt++; } });
+  var years = {}; past.forEach(function (d) { years[d.slice(0, 4)] = 1; });
+  yr.append(h('div', { class: 'cvbig' }, h('b', { text: '365' }), document.createTextNode(' 日中 '), h('b', { text: String(cnt) }), document.createTextNode(' 日(' + Math.round(cnt / 365 * 1000) / 10 + '%)')));
+  var DM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], g = h('div', { class: 'cvgrid', role: 'img', 'aria-label': '1年の中で搭乗したことのある日 ' + cnt + '日' });
+  g.append(h('span', {}));
+  for (var d0 = 1; d0 <= 31; d0++) g.append(h('span', { class: 'cvh', text: (d0 === 1 || d0 % 5 === 0) ? String(d0) : '' }));
+  for (var m0 = 0; m0 < 12; m0++) {
+    g.append(h('span', { class: 'cvm', text: (m0 + 1) + '月' }));
+    for (var d1 = 1; d1 <= 31; d1++) {
+      if (d1 > DM[m0]) { g.append(h('span', {})); continue; }
+      g.append(h('span', { class: 'cvc' + (md[pad(m0 + 1) + '-' + pad(d1)] ? ' on' : ''), title: (m0 + 1) + '月' + d1 + '日' }));
+    }
+  }
+  yr.append(g);
+  yr.append(h('div', { class: 'msg', text: Object.keys(years).length + '年分(' + Object.keys(years).sort()[0] + '〜)の搭乗日を重ねています。色のない日は、まだ一度も搭乗していない日です。' }));
+}
 function setStView(v) {
   Array.prototype.forEach.call(document.querySelectorAll('#stViewSeg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sv') === v)); });
   $('stYearsWrap').hidden = v !== 'years';
   $('stAllWrap').hidden = v !== 'all';
+  $('stCoverWrap').hidden = v !== 'cover';
 }
 Array.prototype.forEach.call(document.querySelectorAll('#stViewSeg button'), function (b) { b.addEventListener('click', function () { setStView(b.getAttribute('data-sv')); }); });
 $('stSort').addEventListener('click', function () { stAllDesc = !stAllDesc; renderStats(); });
