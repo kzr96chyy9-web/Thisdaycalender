@@ -360,6 +360,11 @@ button.row:hover { background: var(--fill); }
 .cvh { font-size: 8px; color: var(--muted); text-align: center; overflow: visible; white-space: nowrap; line-height: 1; }
 .cvm { font-size: 11px; color: var(--muted); }
 .cvc { aspect-ratio: 1; border-radius: 2px; background: var(--fill); } .cvc.on { background: var(--link); }
+#vgScrim .vgform input, #vgScrim .vgform select { flex: 1; min-width: 0; height: 38px; border: 0; border-radius: 8px; background: var(--fill); color: var(--fg); padding: 0 10px; font-size: 16px; box-shadow: none; }
+.vgrow { display: flex; gap: 8px; margin: 8px 0; }
+.vgitem { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line, rgba(128,128,128,.2)); }
+.vgmain { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); text-align: left; padding: 8px 4px; font-size: 15px; display: grid; gap: 2px; cursor: pointer; }
+.vgmain span { color: var(--muted); font-size: 13px; }
 .strow { display: flex; justify-content: space-between; gap: 12px; padding: 12px; font-size: 15px; }
 .strow span:first-child { color: var(--muted); }
 .sty { display: grid; grid-template-columns: 52px 1fr 48px 48px; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -635,7 +640,7 @@ button.row:hover { background: var(--fill); }
       <div class="strow"><span>初めての搭乗</span><span id="stFirst">-</span></div>
       <div class="strow"><span>直近の搭乗</span><span id="stLast">-</span></div>
     </div>
-    <div class="list"><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button><button type="button" id="ycOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">搭乗日の色を年ごとに変える(カレンダーと地図で共通)</button></div>
+    <div class="list"><button type="button" id="vgOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">あいまいな搭乗を登録(日付が分からない便)</button><button type="button" id="trOpen" class="btn" style="width:100%;border-radius:0;min-height:46px;font-weight:700">地図と分析を開く(ルート・航空会社・空港・国)</button><button type="button" id="apOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">空港を追加・管理(一覧にない空港を登録)</button><button type="button" id="ycOpen" class="btn" style="width:100%;border-radius:0;min-height:44px">搭乗日の色を年ごとに変える(カレンダーと地図で共通)</button></div>
     <div class="memrow" id="stMemRow"></div>
     <div class="trtabs"><span class="seg" id="stViewSeg" role="group" aria-label="搭乗実績の表示">
       <button type="button" data-sv="years" aria-pressed="true">年ごと</button>
@@ -780,6 +785,26 @@ button.row:hover { background: var(--fill); }
     <div class="dayhelp">よく使う航路(目安・地図で調整できます)</div>
     <div class="bkbtns" id="viaPresets" style="padding:0 4px 10px"></div>
     <p class="msg">ここで変えた航路は、地図・地球儀・時系列再生の線に反映されます。搭乗マイルや回数の計算は、これまで通り区間(出発地→到着地)で行います。</p>
+  </div>
+</div>
+<div id="vgScrim" class="scrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vgTitle">
+    <div class="sheet-head"><span></span><h2 id="vgTitle">あいまいな搭乗</h2><button type="button" id="vgDone" class="textbtn strong r">完了</button></div>
+    <div class="dayhelp">日付がはっきりしない搭乗を、年・季節・月までで登録します。カレンダーの日付には出ませんが、搭乗回数・路線・マイルには数えます(搭乗した日数や日数の割合には入りません)。</div>
+    <div class="list" id="vgList"></div>
+    <div class="dayhelp" id="vgFormHead">追加する</div>
+    <div class="list"><div class="cvbox vgform">
+      <div class="fwho"><span class="memlab">時期</span><span class="seg" id="vgP" role="group" aria-label="時期の細かさ">
+        <button type="button" data-p="y">年だけ</button><button type="button" data-p="s">季節</button><button type="button" data-p="m">月</button></span></div>
+      <div class="vgrow"><input id="vgY" type="number" inputmode="numeric" min="1950" aria-label="年" placeholder="年(例 2015)">
+        <select id="vgM" aria-label="月"></select><select id="vgS" aria-label="季節"></select></div>
+      <div class="vgrow"><input id="vgNo" type="text" maxlength="40" list="flightNoList" autocomplete="off" aria-label="便名" placeholder="便名(分かれば)"></div>
+      <div class="vgrow"><input id="vgFrom" type="text" maxlength="40" autocomplete="off" aria-label="出発地" placeholder="出発地(例 羽田)"><input id="vgTo" type="text" maxlength="40" autocomplete="off" aria-label="到着地" placeholder="到着地(例 福岡)"></div>
+      <div class="fwho" id="vgWho"></div>
+      <div class="fwho" id="vgConf"></div>
+      <div class="vgrow"><button type="button" id="vgSave" class="btn">追加</button><button type="button" id="vgCancel" class="btn" hidden>編集をやめる</button></div>
+      <div class="msg" id="vgMsg"></div>
+    </div></div>
   </div>
 </div>
 <div id="pplScrim" class="scrim" hidden>
@@ -1144,6 +1169,7 @@ var FKEYS = ['no', 'from', 'dep', 'to', 'arr'];
 function cleanFlight(f) {
   var o = {};
   FKEYS.forEach(function (k) { o[k] = typeof (f && f[k]) === 'string' ? f[k].trim().slice(0, 40) : ''; });
+  if (f && (f.conf === 'p' || f.conf === 'l')) o.conf = f.conf;
   if (f && Array.isArray(f.who)) {
     var ww = f.who.filter(function (q) { return typeof q === 'string' && /^[A-Za-z0-9_\-]{1,20}$/.test(q); }).slice(0, 8);
     if (ww.length) o.who = ww;
@@ -1307,6 +1333,9 @@ function memChips(box, onChange) {
     PEOPLE.forEach(function (p) { chip(p.name, p.id, p.color); });
   }
   box.append(h('button', { type: 'button', class: 'memchip mng', text: PEOPLE.length > 1 ? '管理' : '＋ メンバーを追加', onclick: openPpl }));
+  var cb = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(CONF_ON), title: 'オフにすると「たぶん」「うろ覚え」の記録を集計と地図から外します', text: '不確かな記録も含める' });
+  cb.addEventListener('click', function () { CONF_ON = !CONF_ON; try { localStorage.setItem(CONF_KEY, CONF_ON ? '1' : '0'); } catch (e) {} onChange(); });
+  box.append(cb);
 }
 function refreshMemUi() {
   if (!$('stScrim').hidden) { memChips($('stMemRow'), refreshMemUi); renderStats(); }
@@ -1352,6 +1381,109 @@ $('pplAdd').addEventListener('click', function () {
 $('pplDone').addEventListener('click', function () { $('pplScrim').hidden = true; refreshMemUi(); });
 $('pplScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('pplScrim')) { $('pplScrim').hidden = true; refreshMemUi(); } });
 
+/* ---- あいまいな搭乗(日付が不明)と確かさ ---- */
+var VAG_KEY = 'konohi-calendar-vague-v1', CONF_KEY = 'konohi-calendar-confcount';
+var SEASONS = ['春', '夏', '秋', '冬'], SEASON_MD = ['04-15', '07-15', '10-15', '01-15'];
+function cleanVague(a) {
+  var out = [], seen = {}, cy = new Date().getFullYear();
+  (Array.isArray(a) ? a : []).forEach(function (v) {
+    if (!v || typeof v !== 'object' || out.length >= 500) return;
+    var id = typeof v.id === 'string' && /^[A-Za-z0-9_\-]{1,24}$/.test(v.id) ? v.id : '', y = Math.floor(Number(v.y));
+    var pp = v.p === 's' || v.p === 'm' ? v.p : 'y';
+    if (!id || seen[id] || !(y >= 1950 && y <= cy)) return;
+    var o = { id: id, y: y, p: pp, no: '', from: '', to: '', conf: v.conf === 'l' ? 'l' : 'p' };
+    if (pp === 'm') { o.m = Math.floor(Number(v.m)); if (!(o.m >= 1 && o.m <= 12)) return; }
+    if (pp === 's') { o.s = Math.floor(Number(v.s)); if (!(o.s >= 0 && o.s <= 3)) return; }
+    ['no', 'from', 'to'].forEach(function (k) { if (typeof v[k] === 'string') o[k] = v[k].trim().slice(0, 40); });
+    if (!o.no && !o.from && !o.to) return;
+    var ww = Array.isArray(v.who) ? v.who.filter(function (q) { return typeof q === 'string' && /^[A-Za-z0-9_\-]{1,20}$/.test(q); }).slice(0, 8) : [];
+    if (ww.length) o.who = ww;
+    seen[id] = 1; out.push(o);
+  });
+  return out;
+}
+var VAGUE = (function () { try { return cleanVague(JSON.parse(localStorage.getItem(VAG_KEY) || '[]')); } catch (e) { return []; } })();
+function saveVague() { try { localStorage.setItem(VAG_KEY, JSON.stringify(VAGUE)); } catch (e) {} }
+var CONF_ON = (function () { try { return localStorage.getItem(CONF_KEY) !== '0'; } catch (e) { return true; } })();
+function vagueLabel(v) { return v.y + '年' + (v.p === 'm' ? v.m + '月' : v.p === 's' ? 'の' + SEASONS[v.s] : '') + 'ごろ'; }
+function vagueDate(v) {
+  var t = v.y + '-' + (v.p === 'm' ? pad(v.m) + '-15' : v.p === 's' ? SEASON_MD[v.s] : '07-01');
+  return t > TODAY ? TODAY : t;
+}
+function confLabel(c) { return c === 'p' ? 'たぶん' : c === 'l' ? 'うろ覚え' : ''; }
+function isUnc(l) { return l.conf === 'p' || l.conf === 'l'; }
+
+var VF = null;
+function vgNew() { return { id: '', p: 'y', y: '', m: 1, s: 1, no: '', from: '', to: '', who: [], conf: 'p' }; }
+function vgForm() {
+  var f = VF;
+  Array.prototype.forEach.call(document.querySelectorAll('#vgP button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-p') === f.p)); });
+  $('vgM').hidden = f.p !== 'm'; $('vgS').hidden = f.p !== 's';
+  $('vgY').value = f.y; $('vgM').value = String(f.m); $('vgS').value = String(f.s);
+  $('vgNo').value = f.no; $('vgFrom').value = f.from; $('vgTo').value = f.to;
+  var wb = $('vgWho'); wb.textContent = ''; wb.hidden = PEOPLE.length < 2;
+  wb.append(h('span', { class: 'memlab', text: '搭乗者' }));
+  PEOPLE.forEach(function (q) {
+    var on = f.who.indexOf(q.id) >= 0 || (!f.who.length && q.id === 'me'), b = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(on) });
+    var d = h('i', { class: 'tryd' }); d.style.background = q.color; b.append(d); b.append(document.createTextNode(q.name));
+    b.addEventListener('click', function () {
+      var a = f.who.length ? f.who.slice() : ['me'], i = a.indexOf(q.id);
+      if (i >= 0) a.splice(i, 1); else a.push(q.id);
+      f.who = a.length ? a : ['me']; vgForm();
+    });
+    wb.append(b);
+  });
+  var cb = $('vgConf'); cb.textContent = ''; cb.append(h('span', { class: 'memlab', text: '確かさ' }));
+  [['p', 'たぶん'], ['l', 'うろ覚え']].forEach(function (c) {
+    var b = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(f.conf === c[0]), text: c[1] });
+    b.addEventListener('click', function () { f.conf = c[0]; vgForm(); });
+    cb.append(b);
+  });
+  $('vgSave').textContent = f.id ? '変更を保存' : '追加'; $('vgCancel').hidden = !f.id;
+  $('vgFormHead').textContent = f.id ? '編集する' : '追加する';
+}
+function vgList() {
+  var box = $('vgList'); box.textContent = '';
+  if (!VAGUE.length) { box.append(h('div', { class: 'strow', text: 'まだ登録がありません。' })); return; }
+  VAGUE.slice().sort(function (a, b) { return vagueDate(a) < vagueDate(b) ? 1 : -1; }).forEach(function (v) {
+    var rt = [v.from, v.to].filter(Boolean).join(' → ');
+    var row = h('div', { class: 'vgitem' },
+      h('button', { type: 'button', class: 'vgmain', onclick: function () {
+        VF = { id: v.id, p: v.p, y: v.y, m: v.m || 1, s: v.s === undefined ? 1 : v.s, no: v.no, from: v.from, to: v.to, who: (v.who || []).slice(), conf: v.conf }; vgForm();
+      } }, h('b', { text: vagueLabel(v) }), h('span', { text: [v.no, rt, confLabel(v.conf)].filter(Boolean).join(' ・ ') })),
+      h('button', { type: 'button', class: 'x', 'aria-label': vagueLabel(v) + 'を削除', text: '×', onclick: function () {
+        if (!confirm(vagueLabel(v) + ' の記録を削除しますか?')) return;
+        VAGUE = VAGUE.filter(function (q) { return q.id !== v.id; }); saveVague(); if (VF.id === v.id) VF = vgNew(); vgList(); vgForm(); refreshMemUi();
+      } }));
+    box.append(row);
+  });
+}
+function openVg() { VF = vgNew(); vgList(); vgForm(); $('vgMsg').textContent = ''; $('vgScrim').hidden = false; }
+(function () {
+  var M = $('vgM'), S = $('vgS'), i;
+  for (i = 1; i <= 12; i++) M.append(h('option', { value: String(i), text: i + '月' }));
+  SEASONS.forEach(function (t, j) { S.append(h('option', { value: String(j), text: t + '(' + ['3〜5月', '6〜8月', '9〜11月', '12〜2月'][j] + ')' })); });
+  Array.prototype.forEach.call(document.querySelectorAll('#vgP button'), function (b) { b.addEventListener('click', function () { VF.p = b.getAttribute('data-p'); vgForm(); }); });
+  $('vgY').addEventListener('input', function () { VF.y = $('vgY').value; });
+  M.addEventListener('change', function () { VF.m = Number(M.value); });
+  S.addEventListener('change', function () { VF.s = Number(S.value); });
+  $('vgNo').addEventListener('input', function () { VF.no = $('vgNo').value; });
+  $('vgFrom').addEventListener('input', function () { VF.from = $('vgFrom').value; });
+  $('vgTo').addEventListener('input', function () { VF.to = $('vgTo').value; });
+  $('vgOpen').addEventListener('click', openVg);
+  $('vgCancel').addEventListener('click', function () { VF = vgNew(); vgForm(); $('vgMsg').textContent = ''; });
+  $('vgSave').addEventListener('click', function () {
+    var rec = { id: VF.id || ('v' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36)), y: VF.y, p: VF.p, m: VF.m, s: VF.s, no: VF.no, from: VF.from, to: VF.to, who: VF.who.length ? VF.who : undefined, conf: VF.conf };
+    var c = cleanVague([rec])[0], msg = $('vgMsg');
+    if (!c) { msg.textContent = '年(1950〜今年)と、便名・出発地・到着地のどれか1つ以上を入力してください。'; return; }
+    var i2 = -1; VAGUE.forEach(function (q, j) { if (q.id === c.id) i2 = j; });
+    if (i2 >= 0) VAGUE[i2] = c; else if (VAGUE.length < 500) VAGUE.push(c);
+    saveVague(); VF = vgNew(); msg.textContent = '保存しました。'; vgList(); vgForm(); refreshMemUi();
+  });
+  var cl = function () { $('vgScrim').hidden = true; refreshMemUi(); };
+  $('vgDone').addEventListener('click', cl);
+  $('vgScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('vgScrim')) cl(); });
+})();
 var byCache = null;
 function boardYears() {
   if (byCache) return byCache;
@@ -1864,6 +1996,15 @@ function flightRow(date, k, md) {
         box.append(b);
       });
       box.append(h('button', { type: 'button', class: 'memchip mng', text: PEOPLE.length > 1 ? '管理' : '＋ メンバーを追加', onclick: openPpl }));
+      return box;
+    })(),
+    (function () {
+      var box = h('div', { class: 'fwho' }, h('span', { class: 'memlab', text: '確かさ' }));
+      [['', '確実'], ['p', 'たぶん'], ['l', 'うろ覚え']].forEach(function (c) {
+        var b = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String((f.conf || '') === c[0]), text: c[1] });
+        b.addEventListener('click', function () { if (c[0]) f.conf = c[0]; else delete f.conf; renderDayRows(); });
+        box.append(b);
+      });
       return box;
     })(),
     h('button', { type: 'button', class: 'viabtn', text: (f.via && f.via.length ? '航路: 通過点 ' + f.via.length + ' 点(編集)' : '航路を編集(直行)'), onclick: function () { openVia(date, k); } }),
@@ -2512,6 +2653,7 @@ function buildBackup() {
     airports: CUSTOM_APS.map(function (c) { return Object.assign({}, c, { aliases: (c.aliases || []).slice() }); }),
     yearColors: Object.assign({}, YEAR_COLORS),
     depColors: Object.assign({}, DEP_COLORS),
+    vague: VAGUE.map(function (v) { return Object.assign({}, v); }),
     people: PEOPLE.map(function (q) { return { id: q.id, name: q.name, color: q.color }; })
   };
 }
@@ -2641,7 +2783,8 @@ function loadBackupText(text, name) {
   var ycIn = (!Array.isArray(json) && json.yearColors) ? cleanYC(json.yearColors) : null;
   var dcIn = (!Array.isArray(json) && json.depColors) ? cleanDC(json.depColors) : null;
   var pplIn = (!Array.isArray(json) && Array.isArray(json.people)) ? cleanPeople(json.people) : null;
-  bk.pending = { ppl: pplIn, dc: dcIn && Object.keys(dcIn).length ? dcIn : null, yc: ycIn && Object.keys(ycIn).length ? ycIn : null, name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
+  var vgIn = (!Array.isArray(json) && Array.isArray(json.vague)) ? cleanVague(json.vague) : null;
+  bk.pending = { vg: vgIn, ppl: pplIn, dc: dcIn && Object.keys(dcIn).length ? dcIn : null, yc: ycIn && Object.keys(ycIn).length ? ycIn : null, name: name, items: items, fresh: pickFresh(items), skipped: arr.length - items.length, hasAps: hasAps, aps: aps, apNew: apNew.length };
   renderBk();
 }
 function onPickFile(file) {
@@ -2719,6 +2862,11 @@ async function applyImport(mode) {
       apMsgText = ' 追加した空港は' + CUSTOM_APS.length + '件になりました。';
     }
     if (p.dc) { DEP_COLORS = mode === 'replace' ? Object.assign({}, p.dc) : Object.assign(DEP_COLORS, p.dc); saveDC(); }
+    if (p.vg) {
+      if (mode === 'replace') VAGUE = p.vg.slice();
+      else { var have = {}; VAGUE.forEach(function (q) { have[q.id] = 1; }); p.vg.forEach(function (q) { if (!have[q.id] && VAGUE.length < 500) VAGUE.push(q); }); }
+      saveVague();
+    }
     if (p.ppl) {
       if (mode === 'replace') PEOPLE = p.ppl.slice();
       else p.ppl.forEach(function (q) { if (q.id === 'me' || personOf(q.id)) return; if (PEOPLE.length < 12) PEOPLE.push(q); });
@@ -3076,14 +3224,13 @@ function legCount(e, date) {
 function calcBoarding() {
   var legs = collectLegs(true);
   legs.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-  var R = { legs: legs, dates: legs.map(function (l) { return l.date; }), total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
+  var R = { legs: legs, dates: legs.filter(function (l) { return !l.vague || l.vp === 'm'; }).map(function (l) { return l.date; }), realDates: legs.filter(function (l) { return !l.vague; }).map(function (l) { return l.date; }), total: legs.length, days: 0, first: '', last: '', rows: [], mi: 0, min: 0, miLegs: 0, minLegs: 0, autoLegs: 0, unknown: {} };
   var byYear = {}, dates = {};
   function unknown(t) { t = String(t).trim(); R.unknown[t] = (R.unknown[t] || 0) + 1; }
   legs.forEach(function (l) {
     var Y = byYear[l.y] || (byYear[l.y] = { n: 0, mi: 0, min: 0, dates: {} });
-    Y.n++; dates[l.date] = 1; Y.dates[l.date] = 1;
-    if (!R.first || l.date < R.first) R.first = l.date;
-    if (!R.last || l.date > R.last) R.last = l.date;
+    Y.n++;
+    if (!l.vague) { dates[l.date] = 1; Y.dates[l.date] = 1; if (!R.first || l.date < R.first) R.first = l.date; if (!R.last || l.date > R.last) R.last = l.date; }
     if (l.fromRaw && !l.a) unknown(l.fromRaw);
     if (l.toRaw && !l.b) unknown(l.toRaw);
     if (!l.hasRoute) return;
@@ -3202,10 +3349,11 @@ function renderStAll(b) {
     var sub = [];
     if (l.mi) sub.push(fmtInt(l.mi) + ' マイル');
     if (l.min !== null && l.min !== undefined) sub.push(fmtDur(l.min) + (l.auto ? '(自動)' : ''));
+    if (isUnc(l)) sub.push(confLabel(l.conf));
     var air = AIRLINES[l.air] || '';
     var row = h('div', { class: 'sth' },
       h('span', { class: 'no', text: String(it.n) }),
-      h('span', { class: 'dt' }, ycOn ? dot : document.createTextNode(''), document.createTextNode(jpDate(l.date))),
+      h('span', { class: 'dt' }, ycOn ? dot : document.createTextNode(''), document.createTextNode(l.vague ? l.vlabel : jpDate(l.date))),
       h('span', { class: 'fl', text: (l.no || '') + (air ? ' ' + air : '') }));
     row.append(h('span', { class: 'rt', text: l.hasRoute || l.fromRaw || l.toRaw ? fromT + ' → ' + toT : '(区間の入力なし)' }));
     if (sub.length) row.append(h('span', { class: 'sb', text: sub.join(' ・ ') }));
@@ -3218,7 +3366,7 @@ function renderCover(b) {
   var all = $('cvAll'), yr = $('cvYear');
   all.textContent = ''; yr.textContent = '';
   var seen = {}, past = [];
-  b.dates.forEach(function (d) { if (d <= TODAY && !seen[d]) { seen[d] = 1; past.push(d); } });
+  b.realDates.forEach(function (d) { if (d <= TODAY && !seen[d]) { seen[d] = 1; past.push(d); } });
   if (!past.length) { all.append(h('div', { class: 'msg', text: 'まだ搭乗した日の記録がありません。' })); return; }
   past.sort();
   function ut(d) { var a = d.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]); }
@@ -3376,7 +3524,7 @@ function collectLegs(filtered) {
         fls.forEach(function (f) {
           var a = resolveAirport(f.from), b = resolveAirport(f.to);
           legs.push({ date: d, y: d.slice(0, 4), no: f.no, air: airlineOf(f.no), a: a, b: b, hasRoute: !!(a && b),
-                      fromRaw: f.from, toRaw: f.to, auto: false, who: whoOf(f), via: f.via || null, vk: f.via ? JSON.stringify(f.via) : '',
+                      fromRaw: f.from, toRaw: f.to, auto: false, conf: f.conf || '', who: whoOf(f), via: f.via || null, vk: f.via ? JSON.stringify(f.via) : '',
                       mi: a && b ? tpmMiles(a, b) : null, min: durationMin(f.dep, f.arr, a, b, d) });
         });
       } else {
@@ -3390,16 +3538,23 @@ function collectLegs(filtered) {
       }
     }
   });
+  VAGUE.forEach(function (v) {
+    var a = resolveAirport(v.from), b = resolveAirport(v.to), d = vagueDate(v);
+    legs.push({ date: d, y: d.slice(0, 4), no: v.no, air: airlineOf(v.no), a: a, b: b, hasRoute: !!(a && b), fromRaw: v.from, toRaw: v.to, auto: false,
+                conf: v.conf, who: whoOf(v), via: null, vk: '', vague: true, vp: v.p, vlabel: vagueLabel(v), vid: v.id,
+                mi: a && b ? tpmMiles(a, b) : null, min: null });
+  });
   legs.sort(function (p, q) { return p.date < q.date ? -1 : p.date > q.date ? 1 : 0; });
   applyRouteTimes(legs);
-  return filtered && MEMF ? legs.filter(legPass) : legs;
+  if (!filtered) return legs;
+  return legs.filter(function (l) { return (CONF_ON || !isUnc(l)) && legPass(l); });
 }
 function calcTravel(legs) {
   var R = { n: legs.length, routed: 0, mi: 0, days: {}, byAirline: {}, byAirport: {}, byRoute: {}, byYear: {}, byCountry: {}, longest: null, longestTime: null };
   legs.forEach(function (l) {
-    R.days[l.date] = 1;
+    if (!l.vague) R.days[l.date] = 1;
     var Y = R.byYear[l.y] || (R.byYear[l.y] = { n: 0, mi: 0, min: 0, dates: {} });
-    Y.n++; Y.dates[l.date] = 1;
+    Y.n++; if (!l.vague) Y.dates[l.date] = 1;
     if (l.air) R.byAirline[l.air] = (R.byAirline[l.air] || 0) + 1;
     if (l.hasRoute) {
       R.routed++; R.mi += l.mi; Y.mi += l.mi;
@@ -3857,7 +4012,7 @@ function rebuildGeometry() {
       vis.append(svgEl('path', { d: ringsPath(c.rings, clip, eps, dg) }));
     });
   });
-  document.querySelectorAll('#trArcs path, #trRev path').forEach(function (p) { p.setAttribute('stroke-width', (Number(p.getAttribute('data-w')) * k).toFixed(3)); });
+  document.querySelectorAll('#trArcs path, #trRev path').forEach(function (p) { p.setAttribute('stroke-width', (Number(p.getAttribute('data-w')) * k).toFixed(3)); if (p.getAttribute('data-dash')) p.setAttribute('stroke-dasharray', (6 * k).toFixed(3) + ' ' + (5 * k).toFixed(3)); });
   drawPoints();
 }
 function maybeLoadHi() {
@@ -4336,8 +4491,8 @@ function drawArcs() {
   var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {}, flyItems = [];
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '');
-    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, n: 0, f: 0, r: 0 });
+    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '') + (isUnc(l) ? '|U' : '');
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, n: 0, f: 0, r: 0, unc: isUnc(l) });
     go.n++; if (l.a.code === go.a.code) go.f++; else go.r++;
     (go.ids || (go.ids = {})); (l.who || ['me']).forEach(function (id) { go.ids[id] = 1; });
   });
@@ -4346,9 +4501,11 @@ function drawArcs() {
     var pts = routePts(o.a, o.b, o.via), d = '', poly = curvePoly(pts, byDep, !!o.via);
     ARC_COPIES.forEach(function (dx) { d += polyPath(poly, dx); });
     var col = byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y));
-    planeCols(o.ids).slice(0, 3).forEach(function (pc, pi) { flyItems.push({ poly: poly, color: col, f: o.f, r: o.r, fill: pc, sub: pi }); });
+    planeCols(o.ids).slice(0, 3).forEach(function (pc, pi) { flyItems.push({ poly: poly, color: col, f: o.f, r: o.r, fill: pc, sub: pi, unc: o.unc }); });
     var wpx = 2; /* 線の太さは搭乗回数によらず一定 */
-    g.append(svgEl('path', { 'class': 'trarc', d: d, stroke: col, 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) }));
+    var pa = { 'class': 'trarc', d: d, stroke: col, 'data-w': wpx, 'stroke-width': (wpx * curK()).toFixed(3) };
+    if (o.unc) { pa['data-dash'] = 1; pa['stroke-linecap'] = 'butt'; pa.style = 'opacity:.5'; pa['stroke-dasharray'] = (6 * curK()).toFixed(3) + ' ' + (5 * curK()).toFixed(3); }
+    g.append(svgEl('path', pa));
   });
   buildFly(flyItems);
 }
@@ -4535,8 +4692,8 @@ function gItems() {
   var vis = visibleLegs(), byRoute = tr.colorBy === 'route', byDep = tr.colorBy === 'dep', rc = byRoute ? routeColorMap(vis) : null, groups = {};
   vis.forEach(function (l) {
     if (!l.hasRoute) return;
-    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '');
-    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, f: 0, r: 0, ids: {} });
+    var pk = pairKey(l), k = (byDep ? 'D|' + l.a.code + '>' + l.b.code : (byRoute ? '' : l.y + '|') + pk) + (l.vk ? '|V' + l.a.code + l.vk : '') + (isUnc(l) ? '|U' : '');
+    var go = groups[k] || (groups[k] = { y: l.y, pk: pk, a: l.a, b: l.b, via: l.via, f: 0, r: 0, ids: {}, unc: isUnc(l) });
     if (l.a.code === go.a.code) go.f++; else go.r++;
     (l.who || ['me']).forEach(function (id) { go.ids[id] = 1; });
   });
@@ -4547,7 +4704,7 @@ function gItems() {
     if (o.r) dirs.push(gRev(fw));
     var dur = Math.max(1.8, Math.min(7, 1.8 + fw.lenU / 90));
     planeCols(o.ids).slice(0, 3).forEach(function (pc, pi) {
-      G.items.push({ base: fw, dirs: dirs, color: byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y)), fill: pc, dur: dur, gap: 0.7, ph: ((i * 0.6180339) % 1) * (dur + 0.7) + pi * 0.45 });
+      G.items.push({ base: fw, dirs: dirs, color: byDep ? depColor(o.a.code) : (byRoute ? rc[o.pk] : yearColor(o.y)), fill: pc, unc: o.unc, dur: dur, gap: 0.7, ph: ((i * 0.6180339) % 1) * (dur + 0.7) + pi * 0.45 });
     });
   });
   return G.items;
@@ -4642,7 +4799,7 @@ function gDraw() {
   var items = gItems(), playing = P.started && P.seq.length, dim = playing ? 0.18 : (tr.flySpeed ? 0.28 : 1);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   items.forEach(function (it) {
-    ctx.globalAlpha = dim; ctx.beginPath(); gTrace(ctx, it.base, 1); ctx.strokeStyle = it.color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.globalAlpha = it.unc ? dim * 0.55 : dim; if (it.unc) ctx.setLineDash([6, 5]); ctx.beginPath(); gTrace(ctx, it.base, 1); ctx.strokeStyle = it.color; ctx.lineWidth = 2; ctx.stroke(); if (it.unc) ctx.setLineDash([]);
   });
   ctx.globalAlpha = 1;
   if (playing) {
