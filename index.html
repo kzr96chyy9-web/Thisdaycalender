@@ -364,7 +364,7 @@ button.row:hover { background: var(--fill); }
 .vgfl { display: grid; gap: 8px; margin: 8px 0; }
 .vgfl .flt input { width: 100%; box-sizing: border-box; }
 .vgrow { display: flex; gap: 8px; margin: 8px 0; }
-.vgitem .x, .pplt .x { flex: none; min-width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--fill); color: var(--accent); cursor: pointer; font-size: 18px; line-height: 1; touch-action: manipulation; }
+.vgitem .x, .pplt .x, .vgfl .flt .x { flex: none; width: auto; min-width: 36px; padding: 0 12px; font-size: 14px; height: 36px; border-radius: 18px; border: 0; background: var(--fill); color: var(--accent); cursor: pointer; font-size: 18px; line-height: 1; touch-action: manipulation; }
 .vgitem { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line, rgba(128,128,128,.2)); }
 .vgmain { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); text-align: left; padding: 8px 4px; font-size: 15px; display: grid; gap: 2px; cursor: pointer; }
 .vgmain span { color: var(--muted); font-size: 13px; }
@@ -805,7 +805,7 @@ button.row:hover { background: var(--fill); }
       <datalist id="airlineList"></datalist>
       <div class="fwho" id="vgWho"></div>
       <div class="fwho" id="vgConf"></div>
-      <div class="vgrow"><button type="button" id="vgSave" class="btn">追加</button><button type="button" id="vgCancel" class="btn" hidden>編集をやめる</button></div>
+      <div class="vgrow"><button type="button" id="vgSave" class="btn">追加</button><button type="button" id="vgCancel" class="btn" hidden>編集をやめる</button><button type="button" id="vgDel" class="btn" hidden style="color:var(--accent)">この記録を削除</button></div>
       <div class="msg" id="vgMsg"></div>
     </div></div>
   </div>
@@ -1441,6 +1441,30 @@ function vagueDate(v) {
 function confLabel(c) { return c === 'p' ? 'たぶん' : c === 'l' ? 'うろ覚え' : ''; }
 function isUnc(l) { return l.conf === 'p' || l.conf === 'l'; }
 
+/* iPad/iPhoneでclickが届かない場合に備え、touchendでも反応させる(指が動いたとき=スクロール中は反応しない。二重実行は防ぐ) */
+function onTap(el, fn) {
+  var last = 0, sx = 0, sy = 0, moved = false;
+  function run(ev) {
+    var n = Date.now();
+    if (n - last < 600) { if (ev.cancelable) ev.preventDefault(); return; }
+    last = n; if (ev.cancelable) ev.preventDefault(); ev.stopPropagation(); fn(ev);
+  }
+  el.addEventListener('touchstart', function (ev) { var t = ev.touches[0]; sx = t.clientX; sy = t.clientY; moved = false; }, { passive: true });
+  el.addEventListener('touchmove', function (ev) { var t = ev.touches[0]; if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) moved = true; }, { passive: true });
+  el.addEventListener('touchend', function (ev) { if (!moved) run(ev); }, { passive: false });
+  el.addEventListener('click', run);
+}
+function vgDelete(v) {
+  var at = VAGUE.indexOf(v);
+  VAGUE = VAGUE.filter(function (q) { return q.id !== v.id; }); saveVague(); if (VF && VF.id === v.id) VF = vgNew(); vgList(); vgForm(); refreshMemUi();
+  var m = $('vgMsg'); m.textContent = vagueLabel(v) + ' を削除しました。';
+  var u = h('button', { type: 'button', class: 'addflt', style: 'display:inline;margin-left:10px', text: '元に戻す' });
+  onTap(u, function () {
+    if (!VAGUE.some(function (q) { return q.id === v.id; })) VAGUE.splice(Math.min(at, VAGUE.length), 0, v);
+    saveVague(); m.textContent = '元に戻しました。'; vgList(); refreshMemUi();
+  });
+  m.append(u);
+}
 var VF = null;
 function vgNew() { return { id: '', p: 'y', dt: '', y: '', m: 1, s: 1, fl: [{ no: '', air: '', from: '', to: '' }], who: [], conf: 'p' }; }
 function vgFlights() {
@@ -1459,7 +1483,7 @@ function vgFlights() {
     [l2a, l2b, l2c].forEach(function (e) { e.style.cssText = one; });
     box.append(h('div', { class: 'flt' },
       h('div', { class: 'l1' }, h('span', { class: 'order', text: (k + 1) + '便目' }), fld('no', '便名(分かれば)', '便名', 'flightNoList'),
-        fl.length > 1 ? h('button', { type: 'button', class: 'x', 'aria-label': (k + 1) + '便目を削除', text: '×', onclick: function () { fl.splice(k, 1); vgFlights(); } }) : ''),
+        fl.length > 1 ? (function () { var b = h('button', { type: 'button', class: 'x', 'aria-label': (k + 1) + '便目を削除', text: '削除' }); onTap(b, function () { fl.splice(k, 1); vgFlights(); }); return b; })() : ''),
       l2a, l2b, l2c));
   });
   if (fl.length < 8) box.append(h('button', { type: 'button', class: 'addflt', text: '＋ 経由・乗り継ぎ便を追加', onclick: function () { var last = fl[fl.length - 1]; fl.push({ no: '', air: last ? last.air : '', from: last ? last.to : '', to: '' }); vgFlights(); } }));
@@ -1490,7 +1514,7 @@ function vgForm() {
     b.addEventListener('click', function () { f.conf = c[0]; vgForm(); });
     cb.append(b);
   });
-  $('vgSave').textContent = f.id ? '変更を保存' : '追加'; $('vgCancel').hidden = !f.id;
+  $('vgSave').textContent = f.id ? '変更を保存' : '追加'; $('vgCancel').hidden = !f.id; $('vgDel').hidden = !f.id;
   $('vgFormHead').textContent = f.id ? '編集する' : '追加する';
 }
 function vgList() {
@@ -1506,16 +1530,7 @@ function vgList() {
       h('button', { type: 'button', class: 'vgmain', onclick: function () {
         VF = { id: v.id, p: v.p, dt: v.dt || '', y: v.y, m: v.m || 1, s: v.s === undefined ? 1 : v.s, fl: v.fl.map(function (q) { return Object.assign({}, q); }), who: (v.who || []).slice(), conf: v.conf }; vgForm();
       } }, h('b', { text: vagueLabel(v) }), h('span', { text: [nos, airs, rt, confLabel(v.conf) || '確実'].filter(Boolean).join(' ・ ') })),
-      h('button', { type: 'button', class: 'x', 'aria-label': vagueLabel(v) + 'を削除', text: '×', onclick: function () {
-        /* 確認ダイアログはiPad/iPhoneのホーム画面アプリで出ないことがあるため使わず、削除後に「元に戻す」を出す */
-        var at = VAGUE.indexOf(v);
-        VAGUE = VAGUE.filter(function (q) { return q.id !== v.id; }); saveVague(); if (VF.id === v.id) VF = vgNew(); vgList(); vgForm(); refreshMemUi();
-        var m = $('vgMsg'); m.textContent = vagueLabel(v) + ' を削除しました。';
-        m.append(h('button', { type: 'button', class: 'addflt', style: 'display:inline;margin-left:10px', text: '元に戻す', onclick: function () {
-          if (!VAGUE.some(function (q) { return q.id === v.id; })) VAGUE.splice(Math.min(at, VAGUE.length), 0, v);
-          saveVague(); m.textContent = '元に戻しました。'; vgList(); refreshMemUi();
-        } }));
-      } }));
+      (function () { var b = h('button', { type: 'button', class: 'x', 'aria-label': vagueLabel(v) + 'を削除', text: '削除' }); onTap(b, function () { vgDelete(v); }); return b; })());
     box.append(row);
   });
 }
@@ -1533,6 +1548,7 @@ function openVg() {
   M.addEventListener('change', function () { VF.m = Number(M.value); });
   S.addEventListener('change', function () { VF.s = Number(S.value); });
   $('vgOpen').addEventListener('click', openVg);
+  onTap($('vgDel'), function () { var v = VAGUE.filter(function (q) { return q.id === VF.id; })[0]; if (v) vgDelete(v); });
   $('vgCancel').addEventListener('click', function () { VF = vgNew(); vgForm(); $('vgMsg').textContent = ''; });
   $('vgSave').addEventListener('click', function () {
     var rec = { id: VF.id || ('v' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36)), y: VF.y, p: VF.p, dt: VF.dt, m: VF.m, s: VF.s, fl: VF.fl, who: VF.who.length ? VF.who : undefined, conf: VF.conf };
