@@ -476,7 +476,8 @@ button.row:hover { background: var(--fill); }
 .aprow2 .apn { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .aprow2 .apd { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .aprow2 .textbtn.danger { color: var(--accent); }
-.topr { display: flex; align-items: center; gap: 8px; }
+.topr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.topr .pill { white-space: nowrap; }
 .pill.sm { height: 32px; padding: 0 12px; font-size: 13px; position: relative; }
 .pill.attn::after { content: ""; position: absolute; top: 3px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .bkrow { padding: 12px; display: grid; gap: 10px; justify-items: start; }
@@ -500,6 +501,19 @@ button.row:hover { background: var(--fill); }
   .sheet { animation: rise .22s ease-out; }
   @keyframes rise { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 }
+.tu-sheet { max-width: 520px; }
+.tu-body { padding: 4px 4px 8px; min-height: 260px; }
+.tu-body h3 { margin: 6px 0 8px; font-size: 20px; }
+.tu-body p, .tu-body li { font-size: 15px; line-height: 1.6; margin: 0 0 10px; }
+.tu-body ul, .tu-body ol { margin: 0 0 10px; padding-left: 22px; }
+.tu-body .tu-note { background: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
+.tu-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }
+.tu-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.tu-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+.tu-dots i.on { background: var(--accent); }
+.bkremind { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 25; max-width: 520px; margin: 0 auto;
+  background: var(--bg); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 12px; display: grid; gap: 8px; }
+.bkremind p { margin: 0; font-size: 14px; line-height: 1.5; }
 </style>
 
 <div class="app">
@@ -510,7 +524,7 @@ button.row:hover { background: var(--fill); }
       <button type="button" data-z="month" aria-pressed="true">月</button>
       <button type="button" data-z="day" aria-pressed="false">日</button>
     </div>
-    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="rsvBtn" class="pill sm rsv-phone" aria-haspopup="dialog">予約取込</button><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button></span>
+    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="rsvBtn" class="pill sm rsv-phone" aria-haspopup="dialog">予約取込</button><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button><button type="button" id="tuBtn" class="pill sm" aria-haspopup="dialog" aria-label="使い方を見る">使い方</button></span>
   </div>
 
   <div id="monthbar" class="monthbar">
@@ -916,7 +930,43 @@ button.row:hover { background: var(--fill); }
       </div>
     </div>
 
+    <div class="dayhelp">バックアップのお知らせ</div>
+    <div class="list">
+      <div class="bkrow">
+        <p>記録が増えたときや、しばらく書き出していないときに、バックアップをおすすめする表示を出します。</p>
+        <div class="bkbtns">
+          <button type="button" id="bkRemSw" class="btn" aria-pressed="true">お知らせ: オン</button>
+          <button type="button" id="bkTu" class="btn">使い方・バックアップの作り方</button>
+        </div>
+      </div>
+    </div>
+
     <p id="bkMsg" class="msg" role="status"></p>
+  </div>
+</div>
+
+<div id="tuScrim" class="scrim" hidden>
+  <div class="sheet tu-sheet" role="dialog" aria-modal="true" aria-labelledby="tuTitle">
+    <div class="sheet-head">
+      <span></span>
+      <h2 id="tuTitle">使い方</h2>
+      <button type="button" id="tuClose" class="textbtn strong r">閉じる</button>
+    </div>
+    <div id="tuBody" class="tu-body"></div>
+    <div class="tu-nav">
+      <button type="button" id="tuPrev" class="btn">戻る</button>
+      <div id="tuDots" class="tu-dots" aria-hidden="true"></div>
+      <button type="button" id="tuNext" class="btn red">次へ</button>
+    </div>
+  </div>
+</div>
+
+<div id="bkRemind" class="bkremind" role="status" hidden>
+  <p id="bkRemText"></p>
+  <div class="bkbtns">
+    <button type="button" id="bkRemGo" class="btn red">バックアップする</button>
+    <button type="button" id="bkRemLater" class="btn">あとで</button>
+    <button type="button" id="bkRemOff" class="btn">お知らせをオフ</button>
   </div>
 </div>
 
@@ -1110,6 +1160,7 @@ function loadLocal() {
 }
 function saveLocal() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state.events)); } catch (e) {}
+  try { if (typeof checkRemind === 'function') setTimeout(checkRemind, 800); } catch (e) {}
 }
 async function persist(id, data) {
   if (state.mode === 'cloud') {
@@ -2749,8 +2800,52 @@ var bk = { pending: null, confirmReplace: false, busy: false };
 function lastBackup() {
   try { var n = Number(localStorage.getItem(BK_KEY)); return n > 0 ? n : 0; } catch (e) { return 0; }
 }
+var BKN_KEY = 'konohi-calendar-bkcount', REM_KEY = 'konohi-calendar-bkremind', SNZ_KEY = 'konohi-calendar-bksnooze', TU_KEY = 'konohi-calendar-tutorial-seen';
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function remOn() { return lsGet(REM_KEY) !== '0'; }
+function recCount() { return userEvents().length + (typeof VAGUE !== 'undefined' ? VAGUE.length : 0); }
 function markBackup() {
-  try { localStorage.setItem(BK_KEY, String(Date.now())); } catch (e) {}
+  lsSet(BK_KEY, String(Date.now()));
+  lsSet(BKN_KEY, String(recCount()));
+  lsSet(SNZ_KEY, '0');
+  try { $('bkRemind').hidden = true; } catch (e) {}
+  renderBk();
+}
+/* バックアップをおすすめする理由(なければ空) */
+function remindReason() {
+  if (!remOn() || state.mode !== 'local') return '';
+  var n = recCount();
+  if (n < 1) return '';
+  if (Date.now() < Number(lsGet(SNZ_KEY) || 0)) return '';
+  var lb = lastBackup();
+  if (!lb) {
+    var ds = userEvents().map(function (e) { return e.date; }).filter(Boolean).sort();
+    if (ds.length > 1) {
+      var span = (new Date(ds[ds.length - 1]) - new Date(ds[0])) / 86400000;
+      if (span >= 330) return '1年分ほどの記録がたまりました。';
+    }
+    if (n >= 10) return n + '件の記録が入りました。';
+    return '';
+  }
+  var days = Math.floor((Date.now() - lb) / 86400000);
+  if (days >= BK_DAYS) return '最後のバックアップから' + days + '日たちました。';
+  var base = lsGet(BKN_KEY);
+  if (base != null && n - Number(base) >= 20) return 'バックアップ以降に記録が' + (n - Number(base)) + '件増えました。';
+  return '';
+}
+var remShown = false;
+function checkRemind() {
+  if (remShown || !$('tuScrim').hidden || !$('bkScrim').hidden) return;
+  var r = remindReason();
+  if (!r) return;
+  remShown = true;
+  $('bkRemText').textContent = r + 'このアプリの記録はこの端末のブラウザ内にだけ保存されます。念のためバックアップを書き出しておきませんか。';
+  $('bkRemind').hidden = false;
+}
+function setRem(on) {
+  lsSet(REM_KEY, on ? '1' : '0');
+  if (!on) $('bkRemind').hidden = true;
   renderBk();
 }
 function fmtDate(t) { var d = new Date(t); return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
@@ -2770,9 +2865,10 @@ function renderBk() {
   if (!btn) return;
   var n = userEvents().length, lb = lastBackup();
   var stale = state.mode === 'local' && n > 0 && (!lb || Date.now() - lb > BK_DAYS * 86400000);
-  btn.classList.toggle('attn', stale);
+  btn.classList.toggle('attn', stale && remOn());
   btn.title = lb ? '最終バックアップ: ' + fmtDate(lb) : 'まだバックアップしていません';
   if ($('bkScrim').hidden) return;
+  var rs = $('bkRemSw'); rs.textContent = 'お知らせ: ' + (remOn() ? 'オン' : 'オフ'); rs.setAttribute('aria-pressed', remOn() ? 'true' : 'false');
 
   $('bkInfo').textContent = '保存されている予定: ' + n + '件' + (CUSTOM_APS.length ? '・追加した空港: ' + CUSTOM_APS.length + '件' : '') + ' / ' + (lb ? '最終バックアップ: ' + fmtDate(lb) : 'まだバックアップしていません');
   var hasData = n > 0 || CUSTOM_APS.length > 0;
@@ -3068,6 +3164,87 @@ async function applyImport(mode) {
     bk.busy = false;
     renderBk();
   }
+}
+
+/* ---------- 使い方(チュートリアル) ---------- */
+var TU = { i: 0 };
+function tuPages() {
+  function P(t) { return h('p', { text: t }); }
+  function L(items, tag) { var u = h(tag || 'ul'); items.forEach(function (t) { u.append(h('li', { text: t })); }); return u; }
+  function N(t) { return h('p', { class: 'tu-note', text: t }); }
+  function H(t) { return h('h3', { text: t }); }
+  return [
+    [H('ようこそ'), P('フライトカレンダーは、乗った飛行機や旅の予定をカレンダーに残して、地図や集計で振り返るアプリです。'),
+      L(['日付ごとに、フライト(便名・空港・時刻)を記録できます', '乗った航路を地図や地球儀で眺められます', '家族など複数人の搭乗も、色分けして記録できます']),
+      N('記録はこの端末のブラウザ内にだけ保存され、外部のサーバーには送られません。そのぶん、端末の故障やブラウザのデータ削除で消えることがあります。バックアップの作り方はこのあと説明します。')],
+    [H('予定を追加する'), L(['右下の「＋」ボタンを押します', '期間・タイトル・メモを入れ、種類を選びます', '日付の枠の中で「フライトを追加」すると、その日の便を入れられます', 'カレンダーの日付を押すと、その日の内容を見たり直したりできます'], 'ol'),
+      P('表示の単位は、上の「年・月・日」で切り替えます。ピンチ操作でも切り替えられます。')],
+    [H('フライトを記録する'), P('日ごとに便名、出発・到着の空港と時刻を入れます。便名と空港が分かれば、あとは自動で補われる項目もあります。'),
+      L(['経由・乗り継ぎ便は、便を追加して順番に並べます', '「搭乗者」で、誰が乗ったかを選べます', '「確かさ」で、確実・たぶん・うろ覚えを選べます'])],
+    [H('地図と分析'), P('画面中ほどの「累積搭乗 ○回」を押すと、旅の記録が開きます。'),
+      L(['「地図」: 航路の表示、時系列での再生、地球儀の切り替え', '「分析」: 搭乗回数、距離、空港や航空会社の集計、搭乗日の割合', 'メンバーごとに絞り込んで見られます'])],
+    [H('あいまいな搭乗'), P('日付がはっきりしない昔の搭乗も記録できます。年・季節・月・週・日のどれかだけで入れられ、便名や航空会社が分かれば一緒に残せます。'),
+      P('カレンダーには点線の印で表示され、通常の予定と区別できます。入口は、イベント追加画面と、旅の記録の分析画面にあります。')],
+    [H('予約を取り込む'), P('予約メールや予約詳細画面のスクリーンショットから、便の情報を読み取って予定にできます。上の「予約取込」から、文章の貼り付けか画像を選びます。'),
+      N('読み取りはこの端末の中で行われます。読み取り結果に間違いがないか、追加する前に確認してください。')],
+    [H('バックアップの作り方'), P('次の手順で、記録をファイルに保存できます。'),
+      L(['上の「バックアップ」を押します', '「ファイルに書き出す」を押します(iPadは「共有して保存」が便利です)', 'iCloud Driveなど、端末の外からも見える場所に保存します'], 'ol'),
+      P('元に戻すときは、同じ画面の「読み込み」から、保存したファイルを選びます。「追加する」で今の記録に足すか、「すべて置き換える」で完全に戻せます。別の端末に引っ越すときも同じ手順です。'),
+      N('「予定をコピー」を使うと、ファイルを介さず、別の端末へ貼り付けて移すこともできます。')],
+    [H('バックアップのお知らせ'), P('記録が1年分ほどたまったとき、最後のバックアップから1か月以上たったとき、前回から記録が20件以上増えたときに、バックアップをすすめる表示を出します。'),
+      P('「あとで」を押すと7日間は出ません。不要なときは、下のボタンか、バックアップ画面からいつでもオフにできます。')]
+  ];
+}
+function renderTu() {
+  var pages = tuPages(), i = TU.i;
+  var b = $('tuBody');
+  b.textContent = '';
+  pages[i].forEach(function (n) { b.append(n); });
+  if (i === pages.length - 1) {
+    var sw = h('button', { type: 'button', class: 'btn', text: '' });
+    var upd = function () { sw.textContent = 'バックアップのお知らせ: ' + (remOn() ? 'オン(押すとオフ)' : 'オフ(押すとオン)'); };
+    sw.addEventListener('click', function () { setRem(!remOn()); upd(); });
+    upd();
+    b.append(h('div', { class: 'bkbtns' }, null));
+    b.lastChild.append(sw);
+  }
+  var d = $('tuDots');
+  d.textContent = '';
+  pages.forEach(function (_, k) { d.append(h('i', { class: k === i ? 'on' : '' })); });
+  $('tuPrev').style.visibility = i === 0 ? 'hidden' : 'visible';
+  $('tuNext').textContent = i === pages.length - 1 ? '始める' : '次へ';
+}
+function openTu(startAt) {
+  TU.i = startAt || 0;
+  $('bkRemind').hidden = true;
+  lsSet(TU_KEY, '1');
+  renderTu();
+  $('tuScrim').hidden = false;
+  $('tuBody').scrollTop = 0;
+  setTimeout(function () { $('tuNext').focus({ preventScroll: true }); }, 0);
+}
+function closeTu() {
+  $('tuScrim').hidden = true;
+  setTimeout(checkRemind, 300);
+}
+$('tuBtn').addEventListener('click', function () { openTu(0); });
+$('bkTu').addEventListener('click', function () { openTu(6); });
+$('tuClose').addEventListener('click', closeTu);
+$('tuPrev').addEventListener('click', function () { if (TU.i > 0) { TU.i--; renderTu(); $('tuScrim').querySelector('.sheet').scrollTop = 0; } });
+$('tuNext').addEventListener('click', function () {
+  if (TU.i >= tuPages().length - 1) { closeTu(); return; }
+  TU.i++; renderTu(); $('tuScrim').querySelector('.sheet').scrollTop = 0;
+});
+$('tuScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('tuScrim')) closeTu(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('tuScrim').hidden) closeTu(); });
+$('bkRemSw').addEventListener('click', function () { setRem(!remOn()); });
+$('bkRemGo').addEventListener('click', function () { $('bkRemind').hidden = true; openBk(); });
+$('bkRemLater').addEventListener('click', function () { $('bkRemind').hidden = true; lsSet(SNZ_KEY, String(Date.now() + 7 * 86400000)); });
+$('bkRemOff').addEventListener('click', function () { setRem(false); bkMsg(''); });
+function firstRun() {
+  if (lsGet(TU_KEY)) return;
+  if (recCount() > 0) { lsSet(TU_KEY, '1'); return; }
+  openTu(0);
 }
 
 $('bkBtn').addEventListener('click', openBk);
@@ -5928,6 +6105,7 @@ var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.j
 /* 読み取り用の部品は、まず同じ場所の ocr フォルダから読み込む(通信や外部サイトの状態に左右されない・オフラインでも使える)。
    無ければ、インターネット上の配布元から読み込む */
 var TESS_LOCAL = { ok: false };
+var ocrW = null, ocrIdle = 0;
 function ocrBase() { try { return new URL('ocr/', location.href).href; } catch (e) { return 'ocr/'; } }
 function loadTess() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -5942,7 +6120,7 @@ function loadTess() {
   return add(ocrBase() + 'tesseract.min.js').then(function (T) { TESS_LOCAL.ok = true; return T; }, function () { return add(TESS_URL); });
 }
 function ocrWorkerOpts(local, logger) {
-  var o = { logger: logger };
+  var o = { logger: logger, cacheMethod: 'none' };
   if (local) { var b = ocrBase(); o.workerPath = b + 'worker.min.js'; o.corePath = b; o.langPath = b; o.workerBlobURL = false; }
   return o;
 }
@@ -5993,21 +6171,37 @@ async function doOcr(file) {
     rsvMsg('文字の読み取りを準備しています…(初回は時間がかかります)');
     var T = await loadTess();
     var cv = await imageToCanvas(file);
-    worker = await makeOcrWorker(T, function (m) {
-      if (!m || !m.status) return;
-      var pc = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
-      var label = m.status === 'recognizing text' ? '文字を読み取り中' : /load|init/.test(m.status) ? '読み取り用データを準備中' : '処理中';
-      rsvMsg(label + pc);
-    });
-    /* まず「1つの文章のまとまり」として読む(スマホの画面の縦長の表示に向く)。便が見つからなければ、段組みとして読み直す */
-    var text = '', psms = ['6', '4'], pi;
-    for (pi = 0; pi < psms.length; pi++) {
-      try { await worker.setParameters({ tessedit_pageseg_mode: psms[pi], preserve_interword_spaces: '1' }); } catch (e2) {}
-      if (pi) rsvMsg('読み取り方を変えて、もう一度試しています…');
-      var r = await worker.recognize(cv);
-      var t1 = cleanOcr(r && r.data ? r.data.text : '');
-      if (!text.trim() || parseReservation(t1).length > parseReservation(text).length) text = t1;
-      if (parseReservation(text).length) break;
+    var text = '', attempt;
+    /* 読み取り用エンジンは使い回す。2回目以降に失敗したら、作り直してもう一度だけ試す */
+    for (attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (!ocrW) {
+          ocrW = await makeOcrWorker(T, function (m) {
+            if (!m || !m.status) return;
+            var pc = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
+            var label = m.status === 'recognizing text' ? '文字を読み取り中' : /load|init/.test(m.status) ? '読み取り用データを準備中' : '処理中';
+            rsvMsg(label + pc);
+          });
+        }
+        worker = ocrW;
+        /* まず「1つの文章のまとまり」として読む(スマホの画面の縦長の表示に向く)。便が見つからなければ、段組みとして読み直す */
+        var psms = ['6', '4'], pi;
+        text = '';
+        for (pi = 0; pi < psms.length; pi++) {
+          try { await worker.setParameters({ tessedit_pageseg_mode: psms[pi], preserve_interword_spaces: '1' }); } catch (e2) {}
+          if (pi) rsvMsg('読み取り方を変えて、もう一度試しています…');
+          var r = await worker.recognize(cv);
+          var t1 = cleanOcr(r && r.data ? r.data.text : '');
+          if (!text.trim() || parseReservation(t1).length > parseReservation(text).length) text = t1;
+          if (parseReservation(text).length) break;
+        }
+        break;
+      } catch (ee) {
+        var old = ocrW; ocrW = null;
+        try { if (old) await old.terminate(); } catch (e3) {}
+        if (attempt) throw ee;
+        rsvMsg('読み取り用エンジンを作り直しています…');
+      }
     }
     if (!text.trim()) { rsvMsg('文字を読み取れませんでした。画面全体がはっきり写った画像で試してください。', 'err'); return; }
     $('rsvText').value = text;
@@ -6018,7 +6212,8 @@ async function doOcr(file) {
     var det = e && (e.message || (typeof e === 'string' ? e : '')) ? String(e.message || e).slice(0, 80) : '';
     rsvMsg(e && e.message === 'load' ? '読み取り用のプログラムを取得できませんでした。インターネットに接続して、もう一度お試しください(初回のみ必要です。ocrフォルダを置くと通信なしで使えます)。' : '画像の読み取りに失敗しました。もう一度お試しください。(詳細: ' + (det || '不明') + (TESS_LOCAL.err ? ' / 同梱部品: ' + String(TESS_LOCAL.err.message || TESS_LOCAL.err).slice(0, 60) : '') + ')', 'err');
   } finally {
-    try { if (worker) await worker.terminate(); } catch (e) {}
+    clearTimeout(ocrIdle);
+    ocrIdle = setTimeout(function () { var w = ocrW; ocrW = null; try { if (w) w.terminate(); } catch (e) {} }, 180000);
     ocrBusy = false; $('rsvImg').disabled = false; $('rsvFile').value = '';
   }
 }
@@ -6144,6 +6339,7 @@ async function init() {
     state.fresh = true;
     state.events = loadLocal();
     render();
+    try { firstRun(); checkRemind(); } catch (e) { reportError(e); }
     return;
   }
   col = db.collection('events');
