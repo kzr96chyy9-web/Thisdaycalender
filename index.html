@@ -183,6 +183,14 @@ button { -webkit-tap-highlight-color: transparent; }
 .cell.today[aria-pressed="true"] .num { background: var(--accent); color: var(--on-accent); }
 .dots { display: flex; gap: 3px; align-items: center; justify-content: center; min-height: 8px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--c-other)); }
+.dot.vag { background: transparent; box-sizing: border-box; width: 9px; height: 9px; border: 2px dashed var(--link); }
+.dot.vag.wk { opacity: .6; }
+.md.vg { outline: 1.5px dashed var(--link); outline-offset: -2px; }
+.vaggrp { background: transparent; box-shadow: none; display: grid; gap: 8px; }
+.vagrow { list-style: none; border: 1.5px dashed var(--muted); border-radius: 12px; background: transparent; }
+.vagbtn { width: 100%; border: 0; background: transparent; color: var(--fg); text-align: left; padding: 10px 12px; display: grid; gap: 2px; cursor: pointer; font-size: 15px; }
+.vagtag { font-size: 11px; color: var(--link); }
+.vagsub { color: var(--muted); font-size: 13px; }
 .dot.hollow { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .dot.flight { background: var(--link); }
 .more { font-size: 10px; color: var(--muted); line-height: 1; }
@@ -542,6 +550,7 @@ button.row:hover { background: var(--fill); }
         <span><i class="dot" style="--c: var(--fg); background: transparent; box-shadow: inset 0 0 0 2px var(--link)"></i>搭乗予定(今日以降・集計には入れません)</span>
         <span><i class="dot" style="--c: var(--fg)"></i>その他の予定</span>
         <span><i class="dot hollow"></i>他の年の同じ日に予定あり</span>
+        <span><i class="dot vag"></i>あいまいな搭乗(日・週が分かるもの)</span>
       </p>
     </section>
 
@@ -560,6 +569,7 @@ button.row:hover { background: var(--fill); }
 
       <div class="sec"><span>この日の出来事</span><span id="exactCount" class="count"></span></div>
       <ul id="exactList" class="group"></ul>
+      <div id="vagWrap"></div>
 
       <div id="otherTitle" class="sec"></div>
       <div id="otherWrap"></div>
@@ -1339,11 +1349,18 @@ function memChips(box, onChange) {
   var cb = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(CONF_ON), title: 'オフにすると「たぶん」「うろ覚え」の記録を集計と地図から外します', text: '不確かな記録も含める' });
   cb.addEventListener('click', function () { CONF_ON = !CONF_ON; try { localStorage.setItem(CONF_KEY, CONF_ON ? '1' : '0'); } catch (e) {} onChange(); });
   box.append(cb);
+  box.append(h('span', { class: 'memlab', style: 'flex-basis:100%;margin-top:2px', text: '搭乗実績に含める期間' }));
+  SCOPES.forEach(function (c) {
+    var b = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(SCOPE === c[0]), text: c[1] });
+    b.addEventListener('click', function () { SCOPE = c[0]; try { localStorage.setItem(SCOPE_KEY, SCOPE); } catch (e) {} onChange(); });
+    box.append(b);
+  });
 }
 function refreshMemUi() {
   if (!$('stScrim').hidden) { memChips($('stMemRow'), refreshMemUi); renderStats(); }
   if (!$('trScrim').hidden) { loadTrData(); memChips($('trMemRow'), refreshMemUi); if (tr.tab === 'map') renderMap(true); else renderStatsTab(); }
   if (!$('scrim').hidden) renderDayRows();
+  render();
 }
 /* メンバー管理 */
 function renderPpl() {
@@ -1420,7 +1437,7 @@ function cleanVague(a) {
   return out;
 }
 var VAGUE = (function () { try { return cleanVague(JSON.parse(localStorage.getItem(VAG_KEY) || '[]')); } catch (e) { return []; } })();
-function saveVague() { try { localStorage.setItem(VAG_KEY, JSON.stringify(VAGUE)); } catch (e) {} }
+function saveVague() { vagIdx = null; try { localStorage.setItem(VAG_KEY, JSON.stringify(VAGUE)); } catch (e) {} }
 var CONF_ON = (function () { try { return localStorage.getItem(CONF_KEY) !== '0'; } catch (e) { return true; } })();
 function vagueLabel(v) {
   if (v.p === 'd') return jpDate(v.dt);
@@ -1437,6 +1454,16 @@ function vagueDate(v) {
   if (v.p === 'w') { var wm = weekMid(v.dt); return wm > TODAY ? TODAY : wm; }
   var t = v.y + '-' + (v.p === 'm' ? pad(v.m) + '-15' : v.p === 's' ? SEASON_MD[v.s] : '07-01');
   return t > TODAY ? TODAY : t;
+}
+/* 搭乗実績に含める期間: past=今日より前だけ(従来) / year=今年末まで(今日以降の予約も含む) / all=今日以降の予約もすべて */
+var SCOPE_KEY = 'konohi-calendar-statscope';
+var SCOPE = (function () { try { var v = localStorage.getItem(SCOPE_KEY); return v === 'year' || v === 'all' ? v : 'past'; } catch (e) { return 'past'; } })();
+var SCOPES = [['past', '今日より前だけ'], ['year', '今年末まで'], ['all', '今日以降もすべて']];
+function countsOn(e, d) {
+  if (!isFutureDay(d)) return boardingOn(e, d);
+  if (e.example || SCOPE === 'past') return false;
+  if (SCOPE === 'year' && d.slice(0, 4) > TODAY.slice(0, 4)) return false;
+  return flightsOf(e, d).length > 0 || isFlightMemo(dayNoteOf(e, d));
 }
 function confLabel(c) { return c === 'p' ? 'たぶん' : c === 'l' ? 'うろ覚え' : ''; }
 function isUnc(l) { return l.conf === 'p' || l.conf === 'l'; }
@@ -1465,7 +1492,68 @@ function vgDelete(v) {
   });
   m.append(u);
 }
+/* ---- カレンダーへの表示(日・週は日付にしるし、月・季節・年は選んだ日の下に一覧) ---- */
+var vagIdx = null;
+function dayStr(t) { return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); }
+function weekSpan(dt) {
+  var a = dt.split('-'), t = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2])), wd = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - wd); var s0 = dayStr(t); t.setUTCDate(t.getUTCDate() + 6); return [s0, dayStr(t)];
+}
+function vagIndex() {
+  if (vagIdx) return vagIdx;
+  var ix = {};
+  VAGUE.forEach(function (v) {
+    if (v.p === 'd') (ix[v.dt] || (ix[v.dt] = [])).push(v);
+    else if (v.p === 'w') {
+      var sp = weekSpan(v.dt), a = sp[0].split('-'), t = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2]));
+      for (var i = 0; i < 7; i++) { var k = dayStr(t); (ix[k] || (ix[k] = [])).push(v); t.setUTCDate(t.getUTCDate() + 1); }
+    }
+  });
+  return (vagIdx = ix);
+}
+function vagCovers(v, date) {
+  var y = +date.slice(0, 4), m = +date.slice(5, 7);
+  if (v.p === 'y') return v.y === y;
+  if (v.p === 'm') return v.y === y && v.m === m;
+  if (v.p === 's') {
+    var ms = [[3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 1, 2]][v.s];
+    return v.y === y && ms.indexOf(m) >= 0;
+  }
+  return false;
+}
+var VG_WHEN = { d: 'この日', w: 'この週のどこか', m: 'この月のどこか', s: 'この季節のどこか', y: 'この年のどこか' };
+function vagRoute(v) {
+  var rt = '', prev = null;
+  v.fl.forEach(function (q) {
+    if (q.from || q.to) { rt += (prev !== null && prev === q.from && q.from ? ' → ' + (q.to || '?') : (rt ? ' / ' : '') + (q.from || '?') + ' → ' + (q.to || '?')); prev = q.to; }
+  });
+  var nos = v.fl.map(function (q) { return q.no; }).filter(Boolean).join('・');
+  return [nos, rt, confLabel(v.conf) || '確実'].filter(Boolean).join(' ・ ');
+}
+function renderVagDay() {
+  var box = $('vagWrap');
+  if (!box) return;
+  box.textContent = '';
+  var date = state.sel, ix = vagIndex(), list = (ix[date] || []).slice();
+  VAGUE.forEach(function (v) { if (v.p !== 'd' && v.p !== 'w' && vagCovers(v, date) && list.indexOf(v) < 0) list.push(v); });
+  if (!list.length) return;
+  var ord = { d: 0, w: 1, m: 2, s: 3, y: 4 };
+  list.sort(function (a, b) { return ord[a.p] - ord[b.p]; });
+  box.append(h('div', { class: 'sec' }, h('span', { text: 'あいまいな搭乗' }), h('span', { class: 'count', text: list.length + '件' })));
+  var ul = h('ul', { class: 'group vaggrp' });
+  list.forEach(function (v) {
+    var li = h('li', { class: 'vagrow' }), b = h('button', { type: 'button', class: 'vagbtn' },
+      h('span', { class: 'vagtag', text: VG_WHEN[v.p] }), h('b', { text: vagueLabel(v) }), h('span', { class: 'vagsub', text: vagRoute(v) }));
+    b.addEventListener('click', function () { openVg(); vgEditRec(v); });
+    li.append(b); ul.append(li);
+  });
+  box.append(ul);
+}
 var VF = null;
+function vgEditRec(v) {
+  VF = { id: v.id, p: v.p, dt: v.dt || '', y: v.y, m: v.m || 1, s: v.s === undefined ? 1 : v.s, fl: v.fl.map(function (q) { return Object.assign({}, q); }), who: (v.who || []).slice(), conf: v.conf };
+  vgForm();
+}
 function vgNew() { return { id: '', p: 'y', dt: '', y: '', m: 1, s: 1, fl: [{ no: '', air: '', from: '', to: '' }], who: [], conf: 'p' }; }
 function vgFlights() {
   var box = $('vgFl'), fl = VF.fl;
@@ -1528,7 +1616,7 @@ function vgList() {
     var nos = v.fl.map(function (q) { return q.no; }).filter(Boolean).join('・'), airs = v.fl.map(function (q) { return q.air; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join('・');
     var row = h('div', { class: 'vgitem' },
       h('button', { type: 'button', class: 'vgmain', onclick: function () {
-        VF = { id: v.id, p: v.p, dt: v.dt || '', y: v.y, m: v.m || 1, s: v.s === undefined ? 1 : v.s, fl: v.fl.map(function (q) { return Object.assign({}, q); }), who: (v.who || []).slice(), conf: v.conf }; vgForm();
+        vgEditRec(v);
       } }, h('b', { text: vagueLabel(v) }), h('span', { text: [nos, airs, rt, confLabel(v.conf) || '確実'].filter(Boolean).join(' ・ ') })),
       (function () { var b = h('button', { type: 'button', class: 'x', 'aria-label': vagueLabel(v) + 'を削除', text: '削除' }); onTap(b, function () { vgDelete(v); }); return b; })());
     box.append(row);
@@ -1650,6 +1738,12 @@ function buildCell(y, m, d, lead, ix) {
     else fyl.slice(0, 2).forEach(function (y) { dots.append(flightDot(y)); nfd++; });
   }
   if (planned) { dots.append(plannedDot(date.slice(0, 4))); nfd++; }
+  var vgs = vagIndex()[date] || [];
+  if (vgs.length) {
+    var vd = h('i', { class: 'dot vag' + (vgs.some(function (v) { return v.p === 'd'; }) ? '' : ' wk') });
+    if (ycOn) vd.style.borderColor = yearColor(date.slice(0, 4));
+    dots.append(vd); nfd++;
+  }
   var shown = catEvents.slice(0, (blue || planned) ? (nfd > 1 ? 1 : 2) : 3);
   shown.forEach(function (e) { dots.append(h('i', { class: 'dot', 'data-cat': catOf(e) })); });
   if (catEvents.length > shown.length) dots.append(h('span', { class: 'more', text: '+' + (catEvents.length - shown.length) }));
@@ -1667,6 +1761,7 @@ function buildCell(y, m, d, lead, ix) {
   var label = (m + 1) + '月' + d + '日 ' + DOW[wd] + '曜日' + (hol ? '、' + hol : '');
   if (gn) label += '、メモ: ' + gn;
   if (planned) label += '、搭乗予定あり';
+  if (vgs.length) label += '、あいまいな搭乗の記録あり';
   if (boarding) label += '、搭乗あり';
   else if (blue) label += '、他の年の同じ日に搭乗あり';
   if (exact.length) label += '、' + exact.length + '件の出来事';
@@ -1911,6 +2006,7 @@ function renderDay(ix) {
   }
   $('roNote').hidden = state.canWrite;
   $('fab').hidden = !state.canWrite;
+  renderVagDay();
 }
 
 function render() {
@@ -2423,7 +2519,7 @@ function buildMiniMonth(y, m, ix) {
       var oth = othersFor(ix.byMD.get(date.slice(5)), date);
       for (var r = 0; r < oth.length && !blue; r++) { blue = markOf(oth[r].e, oth[r].date) === 'flight'; if (blue) byr = oth[r].date.slice(0, 4); }
     }
-    var cls = 'md' + (blue && !plan ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '');
+    var cls = 'md' + (blue && !plan ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '') + (vagIndex()[date] ? ' vg' : '');
     var msp = h('span', { class: cls, 'data-cat': cat, text: d });
     if (blue && !plan && ycOn && byr) { var yc = yearColor(byr); msp.style.background = yc; msp.style.color = textOn(yc); }
     if (plan) { var pc = ycOn ? yearColor(String(y)) : '#0A84FF'; msp.style.boxShadow = 'inset 0 0 0 2px #FF3B30'; msp.style.borderRadius = '50%'; msp.style.fontWeight = '700'; }
@@ -3609,7 +3705,7 @@ function collectLegs(filtered) {
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) {
       var d = i === 0 ? e.date : addDays(e.date, i);
-      if (!boardingOn(e, d)) continue;
+      if (!countsOn(e, d)) continue;
       var fls = flightsOf(e, d);
       if (fls.length) {
         fls.forEach(function (f) {
@@ -5648,38 +5744,121 @@ function airportsIn(text) {
   });
   return found;
 }
+/* 予約文面の読み取り: 便名の位置を手がかりに、その前後の数行(注意書き・運賃・問い合わせなどの行は除く)から 日付・空港・時刻 を拾う */
+var RSV_NOISE = /(運賃|料金|お支払|支払い|決済|キャンセル|取消|払戻|払い戻し|ご注意|注意事項|規約|お問い?合わせ|問合せ|利用条件|免責|ポイント|マイル積算|プライバシー|配信停止|Terms|Conditions|Fare|Payment|Cancell?ation|Contact|Privacy|Unsubscribe)/i;
+var RSV_SKIP = /(https?:\/\/|www\.|@[A-Za-z0-9]|\d{2,4}-\d{2,4}-\d{3,4}|TEL|FAX|電話)/i;
+function fixOcrFlightNo(t) {
+  /* OCRの読み間違い(O→0、I/l→1)を、航空会社コードのあとの数字部分だけ直す */
+  return t.replace(/(^|[^A-Za-z0-9])([A-Z]{2,3}|[A-Z][0-9]|[0-9][A-Z])(\s?)((?=[0-9OIl]*[0-9])[0-9OIl]{1,4})(?![0-9A-Za-z])/g, function (m, pre, code, sp, num) {
+    var c = code.length === 3 ? ICAO2[code] : code;
+    if (!c || !AIRLINES[c]) return m;
+    return pre + code + sp + num.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+  });
+}
+function fixOcrTimes(t) {
+  return t.replace(/(\d{1,2})時\s*(\d{2})分/g, '$1:$2').replace(/(^|[^\d])([0-2]?\d)[:：]([0-5O][0-9O])(?!\d)/g, function (m, a, hh, mm) { return a + hh + ':' + mm.replace(/O/g, '0'); });
+}
+function lineInfo(ln) {
+  var skip = RSV_SKIP.test(ln);
+  var o = {
+    skip: skip,
+    noise: RSV_NOISE.test(ln),
+    dates: skip ? [] : findDates(ln),
+    times: skip ? [] : (ln.match(/(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g) || []).map(function (x) { var q = x.replace(/^[^\d]/, '').split(':'); return pad(+q[0]) + ':' + q[1]; })
+  };
+  /* 「DEP 0800 ARR 0910」「出発 0800」のような4桁の時刻(出発・到着を示す語がある行だけ) */
+  if (!skip && !o.times.length && /(DEP|ARR|出発|到着|発|着|Departure|Arrival)/i.test(ln)) {
+    var fm, fre4 = /(?:^|[^\d])([01]\d|2[0-3])([0-5]\d)(?!\d)/g;
+    while ((fm = fre4.exec(ln))) o.times.push(fm[1] + ':' + fm[2]);
+  }
+  return o;
+}
 function parseReservation(raw) {
-  var text = z2h(raw).replace(/\r/g, ''), lines = text.split('\n'), res = [];
-  var fre = /(?:^|[^A-Za-z0-9])([A-Z]{3}|[A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})(?![0-9A-Za-z])/g;
-  var hits = [];
+  var text = fixOcrTimes(fixOcrFlightNo(z2h(raw).replace(/\r/g, ''))), lines = text.split('\n'), res = [];
+  var fre = /(?:^|[^A-Za-z0-9])([A-Z]{3}|[A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})(?![0-9A-Za-z])/g, hits = [];
+  var info = lines.map(lineInfo);
   lines.forEach(function (ln, li) {
+    if (info[li].skip) return;
     var m; fre.lastIndex = 0;
-    var up = ln.toUpperCase() === ln || /[A-Z]/.test(ln) ? ln : '';
     while ((m = fre.exec(ln))) {
-      var pre = m[1], no = (pre.length === 3 ? ICAO2[pre] : pre) + m[2];
-      if (pre.length === 3 && !ICAO2[pre]) continue;
-      pre = pre.length === 3 ? pre : pre; var apre = pre.length === 3 ? ICAO2[pre] : pre;
+      var pre = m[1], apre = pre.length === 3 ? ICAO2[pre] : pre;
+      if (pre.length === 3 && !apre) continue;
       var known = AIRLINES[apre] || (/^[A-Z]{2}$/.test(pre) && m[2].length >= 2);
       if (!known || /^(\d)/.test(apre)) continue;
       if (/^(TEL|FAX|NO|ID|PM|AM|ST|ND|RD|TH)$/.test(pre)) continue;
-      hits.push({ no: no, pre: pre, num: m[2], li: li, pos: m.index });
+      hits.push({ no: apre + m[2], pre: pre, num: m[2], li: li, pos: m.index });
     }
   });
+  function apsOf(a, b, skipLi) {
+    var t = [];
+    for (var q = a; q <= b; q++) if (q >= 0 && q < lines.length && q !== skipLi && !info[q].skip) t.push(lines[q]);
+    var txt = t.join('\n');
+    hits.forEach(function (hh) { txt = txt.replace(new RegExp(hh.pre + '\\s?' + hh.num + '(?!\\d)', 'g'), ' '); });
+    return airportsIn(txt);
+  }
+  function apsOnLine(li) {
+    var txt = lines[li];
+    hits.forEach(function (hh) { txt = txt.replace(new RegExp(hh.pre + '\\s?' + hh.num + '(?!\\d)', 'g'), ' '); });
+    return airportsIn(txt);
+  }
+  /* 「出発 羽田 08:00」「伊丹空港 09:10着」のように、出発・到着の言葉が付いた行から空港と時刻を拾う */
+  function labelled(lo, hi) {
+    var fr = null, to = null;
+    for (var q = lo; q <= hi; q++) {
+      if (info[q].skip) continue;
+      var ln = lines[q].replace(/発着/g, ' '), ap = apsOnLine(q);
+      var dep = /(出発|発|DEP|Departure|\bFrom\b)/i.test(ln), arr = /(到着|着|ARR|Arrival|\bTo\b)/i.test(ln);
+      if (dep === arr || ap.length !== 1) continue;
+      if (dep && !fr) fr = { a: ap[0], t: info[q].times[0] || '' };
+      if (arr && !to) to = { a: ap[0], t: info[q].times[0] || '' };
+    }
+    return fr && to ? { aps: [fr.a, to.a], times: [fr.t, to.t].filter(Boolean) } : null;
+  }
+  /* 空港・時刻が便名の前に書かれる形式か、後ろに書かれる形式かを、全体から判断する */
+  var before = 0, after = 0;
   hits.forEach(function (h0, k) {
-    var nextLi = k + 1 < hits.length ? hits[k + 1].li : lines.length;
-    var endLi = nextLi > h0.li ? nextLi : h0.li + 1;
-    var seg = lines.slice(h0.li, endLi).join('\n');
-    var dates = findDates(lines[h0.li]), date = dates.length ? dates[0].v : '';
-    if (!date) { for (var q = h0.li - 1; q >= 0 && !date; q--) { var dd = findDates(lines[q]); if (dd.length) date = dd[dd.length - 1].v; } }
-    if (!date) { var ds = findDates(seg); if (ds.length) date = ds[0].v; }
-    var times = (seg.match(/(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g) || []).map(function (t) { return t.replace(/^[^\d]/, ''); });
-    var segNoNo = seg;
-    hits.forEach(function (hh) { segNoNo = segNoNo.split(hh.pre).join('\u0001').replace(new RegExp('\u0001\\s?' + hh.num + '(?!\\d)', 'g'), ' ').split('\u0001').join(hh.pre); });
-    var aps = airportsIn(segNoNo);
-    res.push({ on: true, date: date, no: h0.no, from: aps[0] ? aps[0].code : '', to: aps[1] ? aps[1].code : '', dep: times[0] ? pad(+times[0].split(':')[0]) + ':' + times[0].split(':')[1] : '', arr: times[1] ? pad(+times[1].split(':')[0]) + ':' + times[1].split(':')[1] : '' });
+    var prev = k ? hits[k - 1].li : -1, next = k + 1 < hits.length ? hits[k + 1].li : lines.length;
+    before += apsOf(Math.max(prev + 1, h0.li - 3), h0.li - 1, -1).length;
+    after += apsOf(h0.li + 1, Math.min(next - 1, h0.li + 3), -1).length;
   });
-  var seen = {};
-  return res.filter(function (r) { var k = r.date + '|' + r.no + '|' + r.from + r.to; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 30);
+  var mode = before > after * 1.3 ? 'before' : 'after';
+  hits.forEach(function (h0, k) {
+    var prev = k ? hits[k - 1].li : -1, next = k + 1 < hits.length ? hits[k + 1].li : lines.length;
+    var lo, hi;
+    if (mode === 'after') { lo = h0.li; hi = Math.min(next - 1, h0.li + 8); if (next === h0.li) hi = h0.li; }
+    else { lo = Math.max(prev + 1, h0.li - 8); hi = Math.min(h0.li + 1, next - 1); if (prev === h0.li) lo = h0.li; }
+    if (hi < h0.li) hi = h0.li; if (lo > h0.li) lo = h0.li;
+    /* 注意書き・運賃などの行より先は、この便の情報とみなさない */
+    for (var q = h0.li + 1; q <= hi; q++) if (info[q].noise) { hi = q - 1; break; }
+    for (var q2 = h0.li - 1; q2 >= lo; q2--) if (info[q2].noise) { lo = q2 + 1; break; }
+    var sameAps = apsOnLine(h0.li), aps, times;
+    if (sameAps.length >= 2) {
+      aps = sameAps; times = info[h0.li].times.slice();
+      if (times.length < 2) { var t2 = []; for (var w = Math.max(lo, h0.li - 1); w <= Math.min(hi, h0.li + 1); w++) t2 = t2.concat(info[w].times); times = t2; }
+    } else {
+      var lab = labelled(lo, hi);
+      aps = lab ? lab.aps : apsOf(lo, hi, -1);
+      if (h0.li >= lo && sameAps.length && aps.length === 0) aps = sameAps;
+      times = []; for (var w2 = lo; w2 <= hi; w2++) times = times.concat(info[w2].times);
+      if (lab && lab.times.length === 2) times = lab.times;
+    }
+    /* 日付: 便名の行 → 近い範囲 → 少し前の行(見出し) の順に探す */
+    var date = '';
+    if (info[h0.li].dates.length) date = info[h0.li].dates[0].v;
+    for (var d2 = h0.li - 1; d2 >= Math.max(0, h0.li - 14) && !date; d2--) { if (info[d2].noise && d2 < h0.li - 3) break; if (info[d2].dates.length) date = info[d2].dates[info[d2].dates.length - 1].v; }
+    for (var d1 = h0.li + 1; d1 <= Math.min(hi, h0.li + 6) && !date; d1++) if (info[d1].dates.length) date = info[d1].dates[0].v;
+    if (!date) for (var d3 = hi + 1; d3 <= Math.min(lines.length - 1, h0.li + 10) && !date; d3++) if (info[d3].dates.length) date = info[d3].dates[0].v;
+    res.push({ on: true, date: date, no: h0.no, from: aps[0] ? aps[0].code : '', to: aps[1] ? aps[1].code : '', dep: times[0] || '', arr: times[1] || '', _n: (aps[1] ? 2 : aps[0] ? 1 : 0) + (times[1] ? 2 : times[0] ? 1 : 0) + (date ? 1 : 0) });
+  });
+  /* 同じ便が複数回(概要と詳細など)出るときは、情報の多いほうを残す */
+  var best = {}, order = [];
+  res.forEach(function (r) {
+    var key = r.date + '|' + r.no;
+    if (!best[key]) { best[key] = r; order.push(key); }
+    else if (r._n > best[key]._n || (r.from && r.to && r.from + r.to !== best[key].from + best[key].to && !(best[key].from && best[key].to))) best[key] = r;
+    else if (best[key].from + best[key].to !== r.from + r.to && r.from && r.to && best[key].from && best[key].to) { best[key + '#' + order.length] = r; order.push(key + '#' + order.length); }
+  });
+  return order.map(function (k) { var r = best[k]; delete r._n; return r; }).slice(0, 30);
 }
 var rsv = { rows: [] };
 function rsvMsg(t, kind) { var m = $('rsvMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); }
@@ -5734,14 +5913,33 @@ async function doAddRsv() {
 
 /* 画像から読み取り(OCR): Tesseract.js を初回だけ読み込む。画像は端末の外へ送らない */
 var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+/* 読み取り用の部品は、まず同じ場所の ocr フォルダから読み込む(通信や外部サイトの状態に左右されない・オフラインでも使える)。
+   無ければ、インターネット上の配布元から読み込む */
+var TESS_LOCAL = { ok: false };
+function ocrBase() { try { return new URL('ocr/', location.href).href; } catch (e) { return 'ocr/'; } }
 function loadTess() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
-  return new Promise(function (res, rej) {
-    var sc = document.createElement('script'); sc.src = TESS_URL; sc.async = true;
-    sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error('load')); };
-    sc.onerror = function () { rej(new Error('load')); };
-    document.head.appendChild(sc);
-  });
+  function add(src) {
+    return new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = src; sc.async = true;
+      sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error('load')); };
+      sc.onerror = function () { sc.remove(); rej(new Error('load')); };
+      document.head.appendChild(sc);
+    });
+  }
+  return add(ocrBase() + 'tesseract.min.js').then(function (T) { TESS_LOCAL.ok = true; return T; }, function () { return add(TESS_URL); });
+}
+function ocrWorkerOpts(local, logger) {
+  var o = { logger: logger };
+  if (local) { var b = ocrBase(); o.workerPath = b + 'worker.min.js'; o.corePath = b; o.langPath = b; o.workerBlobURL = false; }
+  return o;
+}
+async function makeOcrWorker(T, logger) {
+  if (TESS_LOCAL.ok) {
+    try { return await T.createWorker('jpn+eng', 1, ocrWorkerOpts(true, logger)); }
+    catch (e) { TESS_LOCAL.ok = false; TESS_LOCAL.err = e; /* 同梱の部品が足りないときは、配布元から読み込む */ }
+  }
+  return await T.createWorker('jpn+eng', 1, ocrWorkerOpts(false, logger));
 }
 function imageToCanvas(file) {
   return new Promise(function (res, rej) {
@@ -5783,23 +5981,30 @@ async function doOcr(file) {
     rsvMsg('文字の読み取りを準備しています…(初回は時間がかかります)');
     var T = await loadTess();
     var cv = await imageToCanvas(file);
-    worker = await T.createWorker('jpn+eng', 1, {
-      logger: function (m) {
-        if (!m || !m.status) return;
-        var pc = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
-        var label = m.status === 'recognizing text' ? '文字を読み取り中' : /load|init/.test(m.status) ? '読み取り用データを準備中' : '処理中';
-        rsvMsg(label + pc);
-      }
+    worker = await makeOcrWorker(T, function (m) {
+      if (!m || !m.status) return;
+      var pc = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
+      var label = m.status === 'recognizing text' ? '文字を読み取り中' : /load|init/.test(m.status) ? '読み取り用データを準備中' : '処理中';
+      rsvMsg(label + pc);
     });
-    var r = await worker.recognize(cv);
-    var text = cleanOcr(r && r.data ? r.data.text : '');
+    /* まず「1つの文章のまとまり」として読む(スマホの画面の縦長の表示に向く)。便が見つからなければ、段組みとして読み直す */
+    var text = '', psms = ['6', '4'], pi;
+    for (pi = 0; pi < psms.length; pi++) {
+      try { await worker.setParameters({ tessedit_pageseg_mode: psms[pi], preserve_interword_spaces: '1' }); } catch (e2) {}
+      if (pi) rsvMsg('読み取り方を変えて、もう一度試しています…');
+      var r = await worker.recognize(cv);
+      var t1 = cleanOcr(r && r.data ? r.data.text : '');
+      if (!text.trim() || parseReservation(t1).length > parseReservation(text).length) text = t1;
+      if (parseReservation(text).length) break;
+    }
     if (!text.trim()) { rsvMsg('文字を読み取れませんでした。画面全体がはっきり写った画像で試してください。', 'err'); return; }
     $('rsvText').value = text;
     doParseRsv();
     if (rsv.rows.length) rsvMsg(rsv.rows.length + '便を読み取りました。画像からの読み取りは間違えやすいので、日付・便名・空港・時刻を必ず確認してください。');
     else rsvMsg('便名を見つけられませんでした。読み取った文字を入力欄に入れたので、直してから「読み取る」を押せます。', 'err');
   } catch (e) {
-    rsvMsg(e && e.message === 'load' ? '読み取り用のプログラムを取得できませんでした。インターネットに接続して、もう一度お試しください(初回のみ必要です)。' : '画像の読み取りに失敗しました。通信状態を確認して、もう一度お試しください。', 'err');
+    var det = e && (e.message || (typeof e === 'string' ? e : '')) ? String(e.message || e).slice(0, 80) : '';
+    rsvMsg(e && e.message === 'load' ? '読み取り用のプログラムを取得できませんでした。インターネットに接続して、もう一度お試しください(初回のみ必要です。ocrフォルダを置くと通信なしで使えます)。' : '画像の読み取りに失敗しました。もう一度お試しください。(詳細: ' + (det || '不明') + (TESS_LOCAL.err ? ' / 同梱部品: ' + String(TESS_LOCAL.err.message || TESS_LOCAL.err).slice(0, 60) : '') + ')', 'err');
   } finally {
     try { if (worker) await worker.terminate(); } catch (e) {}
     ocrBusy = false; $('rsvImg').disabled = false; $('rsvFile').value = '';
