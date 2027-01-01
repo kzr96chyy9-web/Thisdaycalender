@@ -511,6 +511,31 @@ button.row:hover { background: var(--fill); }
 .tu-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .tu-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
 .tu-dots i.on { background: var(--accent); }
+.tumock { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; user-select: none; font-size: 14px; }
+.tumock.tufab { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 26px; box-shadow: var(--shadow); }
+.tumock.pill { background: var(--surface); color: var(--link); border-radius: 999px; padding: 6px 14px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.tumock.btn { background: var(--fill); color: var(--link); border-radius: 10px; padding: 7px 12px; font-weight: 600; }
+.tumock.btn.red { background: var(--accent); color: var(--on-accent); }
+.tumock.wide { background: var(--fill); color: var(--link); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+.tumock.link { color: var(--link); font-weight: 600; }
+.tumock.txt { color: var(--link); font-weight: 700; font-size: 16px; }
+.tumock.field { background: var(--surface); border-radius: 8px; padding: 6px 12px; box-shadow: 0 0 0 1px var(--line); color: var(--muted); }
+.tumock.chip { background: var(--surface); border-radius: 999px; padding: 5px 12px; box-shadow: 0 0 0 1px var(--line); }
+.tuseg { display: inline-flex; background: var(--fill); border-radius: 9px; padding: 2px; gap: 2px; }
+.tumock.seg, .tumock.segon { padding: 5px 16px; border-radius: 7px; font-weight: 600; }
+.tumock.segon { background: var(--bg); box-shadow: var(--shadow); }
+.tuchips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tustep { display: flex; gap: 10px; margin: 0 0 12px; align-items: flex-start; }
+.tunum { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px; display: grid; place-items: center; margin-top: 2px; }
+.tustc { font-size: 15px; line-height: 1.55; min-width: 0; }
+.tucall { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.tubal { background: #FFF3C4; color: #000; border-radius: 12px; padding: 5px 10px; font-size: 13px; line-height: 1.4; position: relative; }
+.tuptr { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.turing { position: fixed; border: 3px solid var(--accent); box-shadow: 0 0 0 9999px rgba(0,0,0,.35); animation: tupulse 1s ease-in-out infinite; }
+@keyframes tupulse { 50% { transform: scale(1.06); } }
+.tuarrow { position: fixed; font-size: 28px; width: 28px; text-align: center; animation: tubob .8s ease-in-out infinite; }
+@keyframes tubob { 50% { transform: translateY(5px); } }
+.tubub { position: fixed; background: #FFF3C4; color: #000; border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.5; font-weight: 600; box-shadow: var(--shadow); }
 .bkremind { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 25; max-width: 520px; margin: 0 auto;
   background: var(--bg); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 12px; display: grid; gap: 8px; }
 .bkremind p { margin: 0; font-size: 14px; line-height: 1.5; }
@@ -3169,31 +3194,86 @@ async function applyImport(mode) {
 
 /* ---------- 使い方(チュートリアル) ---------- */
 var TU = { i: 0 };
+function pointAt(ids, msg) {
+  var el = null;
+  [].concat(ids).forEach(function (id) { var e = $(id); if (!el && e && e.getBoundingClientRect().width > 0) el = e; });
+  if (!el) return;
+  var old = document.getElementById('tuPtr'); if (old) old.remove();
+  var r = el.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+  var wrap = h('div', { id: 'tuPtr', class: 'tuptr' });
+  var ring = h('div', { class: 'turing' });
+  ring.style.cssText = 'left:' + (r.left - 5) + 'px;top:' + (r.top - 5) + 'px;width:' + (r.width + 10) + 'px;height:' + (r.height + 10) + 'px;border-radius:' + (r.width < 80 && r.height > 40 ? '50%' : '16px');
+  var below = r.top + r.height / 2 < vh * 0.55;
+  var bub = h('div', { class: 'tubub ' + (below ? 'dn' : 'up') }, h('span', { text: '💬 ' + msg }));
+  var bw = Math.min(260, vw - 24), left = Math.max(12, Math.min(vw - bw - 12, r.left + r.width / 2 - bw / 2));
+  bub.style.width = bw + 'px'; bub.style.left = left + 'px';
+  if (below) bub.style.top = (r.bottom + 40) + 'px'; else bub.style.bottom = (vh - r.top + 40) + 'px';
+  var ar = h('div', { class: 'tuarrow', text: below ? '👆' : '👇' });
+  ar.style.left = (r.left + r.width / 2 - 14) + 'px';
+  if (below) ar.style.top = (r.bottom - 2) + 'px'; else ar.style.bottom = (vh - r.top - 2) + 'px';
+  wrap.append(ring, ar, bub);
+  document.body.append(wrap);
+  var kill = function () { if (wrap.parentNode) wrap.remove(); document.removeEventListener('pointerdown', kill, true); };
+  setTimeout(function () { document.addEventListener('pointerdown', kill, true); }, 300);
+  setTimeout(kill, 9000);
+}
 function tuPages() {
   function P(t) { return h('p', { text: t }); }
-  function L(items, tag) { var u = h(tag || 'ul'); items.forEach(function (t) { u.append(h('li', { text: t })); }); return u; }
   function N(t) { return h('p', { class: 'tu-note', text: t }); }
   function H(t) { return h('h3', { text: t }); }
+  /* 実物と同じ見た目のボタンの見本(押せません) */
+  function mk(kind, text) { var b = h('span', { class: 'tumock ' + kind, text: text }); b.setAttribute('aria-hidden', 'true'); return b; }
+  function STEP(n, text, mock, note) {
+    var d = h('div', { class: 'tustep' }, h('span', { class: 'tunum', text: String(n) }));
+    var c = h('div', { class: 'tustc' }, h('div', { text: text }));
+    if (mock) c.append(h('div', { class: 'tucall' }, mock, note ? h('span', { class: 'tubal', text: '💬 ' + note }) : null));
+    d.append(c); return d;
+  }
+  function SHOW(label, ids, msg) {
+    return h('div', { class: 'bkbtns', style: 'margin:4px 0 10px' }, h('button', { type: 'button', class: 'btn', text: '👉 ' + label, onclick: function () { closeTu(true); setTimeout(function () { pointAt(ids, msg); }, 250); } }));
+  }
   return [
     [H('ようこそ'), P('フライトカレンダーは、乗った飛行機や旅の予定をカレンダーに残して、地図や集計で振り返るアプリです。'),
-      L(['日付ごとに、フライト(便名・空港・時刻)を記録できます', '乗った航路を地図や地球儀で眺められます', '家族など複数人の搭乗も、色分けして記録できます']),
+      STEP(1, '日付ごとに、フライト(便名・空港・時刻)を記録できます'), STEP(2, '乗った航路を地図や地球儀で眺められます'), STEP(3, '家族など複数人の搭乗も、色分けして記録できます'),
       N('記録はこの端末のブラウザ内にだけ保存され、外部のサーバーには送られません。そのぶん、端末の故障やブラウザのデータ削除で消えることがあります。バックアップの作り方はこのあと説明します。')],
-    [H('予定を追加する'), L(['右下の「＋」ボタンを押します', '期間・タイトル・メモを入れ、種類を選びます', '日付の枠の中で「フライトを追加」すると、その日の便を入れられます', 'カレンダーの日付を押すと、その日の内容を見たり直したりできます'], 'ol'),
-      P('表示の単位は、上の「年・月・日」で切り替えます。ピンチ操作でも切り替えられます。')],
-    [H('フライトを記録する'), P('日ごとに便名、出発・到着の空港と時刻を入れます。便名と空港が分かれば、あとは自動で補われる項目もあります。'),
-      L(['経由・乗り継ぎ便は、便を追加して順番に並べます', '「搭乗者」で、誰が乗ったかを選べます', '「確かさ」で、確実・たぶん・うろ覚えを選べます'])],
-    [H('地図と分析'), P('画面中ほどの「累積搭乗 ○回」を押すと、旅の記録が開きます。'),
-      L(['「地図」: 航路の表示、時系列での再生、地球儀の切り替え', '「分析」: 搭乗回数、距離、空港や航空会社の集計、搭乗日の割合', 'メンバーごとに絞り込んで見られます'])],
-    [H('あいまいな搭乗'), P('日付がはっきりしない昔の搭乗も記録できます。年・季節・月・週・日のどれかだけで入れられ、便名や航空会社が分かれば一緒に残せます。'),
-      P('カレンダーには点線の印で表示され、通常の予定と区別できます。入口は、イベント追加画面と、旅の記録の分析画面にあります。')],
-    [H('予約を取り込む'), P('予約メールや予約詳細画面のスクリーンショットから、便の情報を読み取って予定にできます。上の「予約取込」から、文章の貼り付けか画像を選びます。'),
-      N('読み取りはこの端末の中で行われます。読み取り結果に間違いがないか、追加する前に確認してください。')],
+    [H('予定を追加する'),
+      STEP(1, '右下の赤い丸いボタンを押します', mk('tufab', '＋'), '右下にあるボタン'),
+      STEP(2, '期間・タイトル・メモを入れ、種類を選びます'),
+      STEP(3, '日付の枠の中のリンクで、その日の便を入れます', mk('link', '＋ 搭乗便を追加'), '青い文字のリンク'),
+      STEP(4, '右上の「追加」を押して保存します', mk('txt', '追加'), '保存はここ'),
+      SHOW('実際のボタンの場所を見る', 'fab', '予定を追加するときは、このボタンを押します'),
+      P('カレンダーの日付を押すと、その日の内容を見たり直したりできます。表示の単位は、上の「年・月・日」で切り替えます。')],
+    [H('フライトを記録する'), P('日ごとに便名、出発・到着の空港と時刻を入れます。'),
+      STEP(1, '便名を入れると、空港や時刻が補われることがあります', mk('field', 'JL 9')),
+      STEP(2, '経由・乗り継ぎ便は、リンクで便を足して順番に並べます', mk('link', '＋ 搭乗便を追加'), '便を足すとき'),
+      STEP(3, '誰が乗ったかを選びます', h('span', { class: 'tuchips' }, mk('chip', '自分'), mk('chip', '家族')), '「搭乗者」の名前の丸'),
+      STEP(4, '記憶があいまいな便は、確かさを選びます', h('span', { class: 'tuchips' }, mk('chip', '確実'), mk('chip', 'たぶん'), mk('chip', 'うろ覚え')), '「確かさ」の選択')],
+    [H('地図と分析'),
+      STEP(1, '画面中ほどの「累積搭乗」の丸いボタンを押します', mk('pill', '累積搭乗 12回'), 'ここから旅の記録が開きます'),
+      STEP(2, '上の切り替えで「地図」と「分析」を行き来します', h('span', { class: 'tuseg' }, mk('segon', '地図'), mk('seg', '分析')), '左右を押して切り替え'),
+      SHOW('実際のボタンの場所を見る', 'stBtn', 'ここを押すと地図と分析が開きます'),
+      P('地図では航路の表示・時系列の再生・地球儀への切り替え、分析では搭乗回数や距離、空港・航空会社の集計、搭乗日の割合が見られます。メンバーごとに絞り込むこともできます。')],
+    [H('あいまいな搭乗'), P('日付がはっきりしない昔の搭乗も、年・季節・月・週・日のどれかだけで記録できます。カレンダーには点線の印で表示され、通常の予定と区別できます。'),
+      STEP(1, '予定の追加画面の、このリンクから', mk('link', '＋ あいまいな搭乗(日付が分からない便)を登録'), '日付の枠の下にあります'),
+      STEP(2, 'または、旅の記録の「分析」画面のこのボタンから', mk('wide', 'あいまいな搭乗を登録(日付が分からない便)'), '分析タブの上のほう')],
+    [H('予約を取り込む'), P('予約メールや予約詳細画面のスクリーンショットから、便の情報を読み取って予定にできます。'),
+      STEP(1, '上の「予約取込」を押します', mk('pill', '予約取込'), '画面上部にあります'),
+      STEP(2, '文章を貼り付けるか、画像を選びます', h('span', { class: 'tuchips' }, mk('btn', '貼り付け'), mk('btn', '画像から読み取る')), '画像ならこちら'),
+      STEP(3, '黄色い欄(時刻など)を元の画面と見比べて直し、「カレンダーに追加」を押します', mk('btn', 'カレンダーに追加'), '追加の前に必ず確認'),
+      SHOW('実際のボタンの場所を見る', ['rsvBtn', 'rsvBtn2'], '予約の取り込みはここから'),
+      N('読み取りはこの端末の中で行われます。')],
     [H('バックアップの作り方'), P('次の手順で、記録をファイルに保存できます。'),
-      L(['上の「バックアップ」を押します', '「ファイルに書き出す」を押します(iPadは「共有して保存」が便利です)', 'iCloud Driveなど、端末の外からも見える場所に保存します'], 'ol'),
+      STEP(1, '上の「バックアップ」を押します', mk('pill', 'バックアップ'), '画面上部にあります'),
+      STEP(2, 'ファイルに書き出します(iPadは「共有して保存」が便利です)', h('span', { class: 'tuchips' }, mk('btn', 'ファイルに書き出す'), mk('btn', '共有して保存')), 'どちらかを押す'),
+      STEP(3, 'iCloud Driveなど、端末の外からも見える場所に保存します'),
+      SHOW('実際のボタンの場所を見る', 'bkBtn', 'バックアップはここから'),
       P('元に戻すときは、同じ画面の「読み込み」から、保存したファイルを選びます。「追加する」で今の記録に足すか、「すべて置き換える」で完全に戻せます。別の端末に引っ越すときも同じ手順です。'),
       N('「予定をコピー」を使うと、ファイルを介さず、別の端末へ貼り付けて移すこともできます。')],
     [H('バックアップのお知らせ'), P('記録が1年分ほどたまったとき、最後のバックアップから1か月以上たったとき、前回から記録が20件以上増えたときに、バックアップをすすめる表示を出します。'),
-      P('「あとで」を押すと7日間は出ません。不要なときは、下のボタンか、バックアップ画面からいつでもオフにできます。')]
+      STEP(1, 'お知らせが出たら、ここを押します', mk('btn red', 'バックアップする'), 'すぐ書き出せます'),
+      STEP(2, '今は不要なら「あとで」(7日間は出ません)', mk('btn', 'あとで')),
+      STEP(3, 'もう出したくないときは', mk('btn', 'お知らせをオフ'), 'いつでもここでオフ'),
+      P('オンに戻すときは、バックアップ画面の「お知らせ」か、下のボタンから。')]
   ];
 }
 function renderTu() {
@@ -3224,13 +3304,13 @@ function openTu(startAt) {
   $('tuBody').scrollTop = 0;
   setTimeout(function () { $('tuNext').focus({ preventScroll: true }); }, 0);
 }
-function closeTu() {
+function closeTu(skip) {
   $('tuScrim').hidden = true;
-  setTimeout(checkRemind, 300);
+  if (skip !== true) setTimeout(checkRemind, 300);
 }
 $('tuBtn').addEventListener('click', function () { openTu(0); });
 $('bkTu').addEventListener('click', function () { openTu(6); });
-$('tuClose').addEventListener('click', closeTu);
+$('tuClose').addEventListener('click', function () { closeTu(); });
 $('tuPrev').addEventListener('click', function () { if (TU.i > 0) { TU.i--; renderTu(); $('tuScrim').querySelector('.sheet').scrollTop = 0; } });
 $('tuNext').addEventListener('click', function () {
   if (TU.i >= tuPages().length - 1) { closeTu(); return; }
