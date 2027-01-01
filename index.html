@@ -527,6 +527,14 @@ button.row:hover { background: var(--fill); }
   </div>
 
   <div class="bmode">
+    <span>カレンダーの表示期間</span>
+    <span id="clSeg" class="seg" role="group" aria-label="カレンダーに表示する期間">
+      <button type="button" data-cl="today" aria-pressed="false">本日まで</button>
+      <button type="button" data-cl="year" aria-pressed="false">今年末まで</button>
+      <button type="button" data-cl="all" aria-pressed="true">すべて</button>
+    </span>
+  </div>
+  <div class="bmode">
     <span>搭乗日の表示</span>
     <span id="bmSeg" class="seg" role="group" aria-label="搭乗日の表示方法">
       <button type="button" data-bm="all" aria-pressed="true">全期間</button>
@@ -1135,16 +1143,23 @@ function msg(text, kind) {
   m.className = 'msg' + (kind ? ' ' + kind : '');
 }
 
+/* ---------- カレンダーに表示する期間(本日まで / 今年末まで / すべて) ---------- */
+var CL_KEY = 'konohi-calendar-callimit';
+var CAL_LIMIT = (function () { try { var v = localStorage.getItem(CL_KEY); return v === 'today' || v === 'year' ? v : 'all'; } catch (e) { return 'all'; } })();
+function calLimitDate() { return CAL_LIMIT === 'today' ? TODAY : CAL_LIMIT === 'year' ? TODAY.slice(0, 4) + '-12-31' : '9999-12-31'; }
+
 /* ---------- 索引 ---------- */
 var byCreated = function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0) || (a.date < b.date ? -1 : 1); };
 function index() {
   var byDate = new Map(), byMD = new Map();
   function put(mp, k, v) { var a = mp.get(k); if (!a) { a = []; mp.set(k, a); } a.push(v); }
+  var lim = calLimitDate();
   state.events.forEach(function (e) {
     if (!e || !parse(e.date)) return;
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) {
       var d = i === 0 ? e.date : addDays(e.date, i);
+      if (d > lim) break;
       put(byDate, d, e);
       put(byMD, d.slice(5), { e: e, date: d });
     }
@@ -1349,12 +1364,6 @@ function memChips(box, onChange) {
   var cb = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(CONF_ON), title: 'オフにすると「たぶん」「うろ覚え」の記録を集計と地図から外します', text: '不確かな記録も含める' });
   cb.addEventListener('click', function () { CONF_ON = !CONF_ON; try { localStorage.setItem(CONF_KEY, CONF_ON ? '1' : '0'); } catch (e) {} onChange(); });
   box.append(cb);
-  box.append(h('span', { class: 'memlab', style: 'flex-basis:100%;margin-top:2px', text: '搭乗実績に含める期間' }));
-  SCOPES.forEach(function (c) {
-    var b = h('button', { type: 'button', class: 'memchip', 'aria-pressed': String(SCOPE === c[0]), text: c[1] });
-    b.addEventListener('click', function () { SCOPE = c[0]; try { localStorage.setItem(SCOPE_KEY, SCOPE); } catch (e) {} onChange(); });
-    box.append(b);
-  });
 }
 function refreshMemUi() {
   if (!$('stScrim').hidden) { memChips($('stMemRow'), refreshMemUi); renderStats(); }
@@ -1455,16 +1464,6 @@ function vagueDate(v) {
   var t = v.y + '-' + (v.p === 'm' ? pad(v.m) + '-15' : v.p === 's' ? SEASON_MD[v.s] : '07-01');
   return t > TODAY ? TODAY : t;
 }
-/* 搭乗実績に含める期間: past=今日より前だけ(従来) / year=今年末まで(今日以降の予約も含む) / all=今日以降の予約もすべて */
-var SCOPE_KEY = 'konohi-calendar-statscope';
-var SCOPE = (function () { try { var v = localStorage.getItem(SCOPE_KEY); return v === 'year' || v === 'all' ? v : 'past'; } catch (e) { return 'past'; } })();
-var SCOPES = [['past', '今日より前だけ'], ['year', '今年末まで'], ['all', '今日以降もすべて']];
-function countsOn(e, d) {
-  if (!isFutureDay(d)) return boardingOn(e, d);
-  if (e.example || SCOPE === 'past') return false;
-  if (SCOPE === 'year' && d.slice(0, 4) > TODAY.slice(0, 4)) return false;
-  return flightsOf(e, d).length > 0 || isFlightMemo(dayNoteOf(e, d));
-}
 function confLabel(c) { return c === 'p' ? 'たぶん' : c === 'l' ? 'うろ覚え' : ''; }
 function isUnc(l) { return l.conf === 'p' || l.conf === 'l'; }
 
@@ -1501,12 +1500,12 @@ function weekSpan(dt) {
 }
 function vagIndex() {
   if (vagIdx) return vagIdx;
-  var ix = {};
+  var ix = {}, lim = calLimitDate();
   VAGUE.forEach(function (v) {
-    if (v.p === 'd') (ix[v.dt] || (ix[v.dt] = [])).push(v);
+    if (v.p === 'd') { if (v.dt <= lim) (ix[v.dt] || (ix[v.dt] = [])).push(v); }
     else if (v.p === 'w') {
       var sp = weekSpan(v.dt), a = sp[0].split('-'), t = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2]));
-      for (var i = 0; i < 7; i++) { var k = dayStr(t); (ix[k] || (ix[k] = [])).push(v); t.setUTCDate(t.getUTCDate() + 1); }
+      for (var i = 0; i < 7; i++) { var k = dayStr(t); if (k <= lim) (ix[k] || (ix[k] = [])).push(v); t.setUTCDate(t.getUTCDate() + 1); }
     }
   });
   return (vagIdx = ix);
@@ -1535,6 +1534,10 @@ function renderVagDay() {
   if (!box) return;
   box.textContent = '';
   var date = state.sel, ix = vagIndex(), list = (ix[date] || []).slice();
+  if (date > calLimitDate()) {
+    box.append(h('div', { class: 'msg', text: '「カレンダーに表示する期間」の設定により、この日の予定は表示していません。' }));
+    return;
+  }
   VAGUE.forEach(function (v) { if (v.p !== 'd' && v.p !== 'w' && vagCovers(v, date) && list.indexOf(v) < 0) list.push(v); });
   if (!list.length) return;
   var ord = { d: 0, w: 1, m: 2, s: 3, y: 4 };
@@ -1693,6 +1696,16 @@ function renderBm() {
   });
   var lg = $('legFlight');
   if (lg) lg.textContent = boardMode === 'actual' ? '搭乗あり(搭乗日以降の同じ日を含む・今日以降の搭乗予定は除く)' : '搭乗あり(他の年の同じ日を含む・今日以降の搭乗予定は除く)';
+}
+function renderCl() {
+  document.querySelectorAll('#clSeg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-cl') === CAL_LIMIT)); });
+}
+function setCalLimit(v) {
+  v = v === 'today' || v === 'year' ? v : 'all';
+  if (v === CAL_LIMIT) return;
+  CAL_LIMIT = v;
+  try { localStorage.setItem(CL_KEY, v); } catch (e) {}
+  renderCl(); render();
 }
 function setBoardMode(m) {
   m = m === 'actual' ? 'actual' : 'all';
@@ -3089,7 +3102,10 @@ $('bkCancel').addEventListener('click', function () { bk.pending = null; bk.conf
 document.querySelectorAll('#bmSeg button').forEach(function (b) {
   b.addEventListener('click', function () { setBoardMode(b.getAttribute('data-bm')); });
 });
-renderBm();
+document.querySelectorAll('#clSeg button').forEach(function (b) {
+  b.addEventListener('click', function () { setCalLimit(b.getAttribute('data-cl')); });
+});
+renderBm(); renderCl();
 
 /* ---------- 空港データ(距離・飛行時間の計算用) ----------
    形式: コード,緯度,経度,標準時の時差(時間),夏時間の規則,呼び名(|区切り)
@@ -3705,7 +3721,7 @@ function collectLegs(filtered) {
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) {
       var d = i === 0 ? e.date : addDays(e.date, i);
-      if (!countsOn(e, d)) continue;
+      if (!boardingOn(e, d)) continue;
       var fls = flightsOf(e, d);
       if (fls.length) {
         fls.forEach(function (f) {
