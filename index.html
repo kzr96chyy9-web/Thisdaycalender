@@ -527,8 +527,8 @@ button.row:hover { background: var(--fill); }
   </div>
 
   <div class="bmode">
-    <span>カレンダーの表示期間</span>
-    <span id="clSeg" class="seg" role="group" aria-label="カレンダーに表示する期間">
+    <span>搭乗実績の表示</span>
+    <span id="clSeg" class="seg" role="group" aria-label="搭乗実績を表示する期間">
       <button type="button" data-cl="today" aria-pressed="false">本日まで</button>
       <button type="button" data-cl="year" aria-pressed="false">今年末まで</button>
       <button type="button" data-cl="all" aria-pressed="true">すべて</button>
@@ -1143,7 +1143,8 @@ function msg(text, kind) {
   m.className = 'msg' + (kind ? ' ' + kind : '');
 }
 
-/* ---------- カレンダーに表示する期間(本日まで / 今年末まで / すべて) ---------- */
+/* ---------- 搭乗実績の表示期間(本日まで / 今年末まで / すべて) ----------
+   過去の搭乗の印(他の年の同じ日に付く青点など)を、どの日付まで表示するか。今日以降の予約(輪・赤枠)は影響を受けない */
 var CL_KEY = 'konohi-calendar-callimit';
 var CAL_LIMIT = (function () { try { var v = localStorage.getItem(CL_KEY); return v === 'today' || v === 'year' ? v : 'all'; } catch (e) { return 'all'; } })();
 function calLimitDate() { return CAL_LIMIT === 'today' ? TODAY : CAL_LIMIT === 'year' ? TODAY.slice(0, 4) + '-12-31' : '9999-12-31'; }
@@ -1153,13 +1154,11 @@ var byCreated = function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0)
 function index() {
   var byDate = new Map(), byMD = new Map();
   function put(mp, k, v) { var a = mp.get(k); if (!a) { a = []; mp.set(k, a); } a.push(v); }
-  var lim = calLimitDate();
   state.events.forEach(function (e) {
     if (!e || !parse(e.date)) return;
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) {
       var d = i === 0 ? e.date : addDays(e.date, i);
-      if (d > lim) break;
       put(byDate, d, e);
       put(byMD, d.slice(5), { e: e, date: d });
     }
@@ -1500,12 +1499,12 @@ function weekSpan(dt) {
 }
 function vagIndex() {
   if (vagIdx) return vagIdx;
-  var ix = {}, lim = calLimitDate();
+  var ix = {};
   VAGUE.forEach(function (v) {
-    if (v.p === 'd') { if (v.dt <= lim) (ix[v.dt] || (ix[v.dt] = [])).push(v); }
+    if (v.p === 'd') (ix[v.dt] || (ix[v.dt] = [])).push(v);
     else if (v.p === 'w') {
       var sp = weekSpan(v.dt), a = sp[0].split('-'), t = new Date(Date.UTC(+a[0], +a[1] - 1, +a[2]));
-      for (var i = 0; i < 7; i++) { var k = dayStr(t); if (k <= lim) (ix[k] || (ix[k] = [])).push(v); t.setUTCDate(t.getUTCDate() + 1); }
+      for (var i = 0; i < 7; i++) { var k = dayStr(t); (ix[k] || (ix[k] = [])).push(v); t.setUTCDate(t.getUTCDate() + 1); }
     }
   });
   return (vagIdx = ix);
@@ -1534,10 +1533,7 @@ function renderVagDay() {
   if (!box) return;
   box.textContent = '';
   var date = state.sel, ix = vagIndex(), list = (ix[date] || []).slice();
-  if (date > calLimitDate()) {
-    box.append(h('div', { class: 'msg', text: '「カレンダーに表示する期間」の設定により、この日の予定は表示していません。' }));
-    return;
-  }
+
   VAGUE.forEach(function (v) { if (v.p !== 'd' && v.p !== 'w' && vagCovers(v, date) && list.indexOf(v) < 0) list.push(v); });
   if (!list.length) return;
   var ord = { d: 0, w: 1, m: 2, s: 3, y: 4 };
@@ -1731,7 +1727,7 @@ function buildCell(y, m, d, lead, ix) {
   var date = ymd(y, m, d);
   var wd = (lead + d - 1) % 7;
   var exact = ix.byDate.get(date) || [];
-  var others = othersFor(ix.byMD.get(date.slice(5)), date);
+  var others = date > calLimitDate() ? [] : othersFor(ix.byMD.get(date.slice(5)), date);
   var dots = h('span', { class: 'dots' });
   var boarding = false, catEvents = [], planned = false;
   exact.forEach(function (e) {
@@ -1978,7 +1974,7 @@ function renderDay(ix) {
   $('exactCount').textContent = exact.length ? exact.length + '件' : '';
 
   $('otherTitle').textContent = '他の年の' + (p.m + 1) + '月' + p.d + '日';
-  var others = othersFor(ix.byMD.get(state.sel.slice(5)), state.sel);
+  var others = state.sel > calLimitDate() ? [] : othersFor(ix.byMD.get(state.sel.slice(5)), state.sel);
   var wrap = $('otherWrap');
   wrap.textContent = '';
   if (!others.length) {
@@ -2529,7 +2525,7 @@ function buildMiniMonth(y, m, ix) {
       else if (mk === 'cat' && !cat) cat = catOf(exact[q]);
     }
     if (!blue) {
-      var oth = othersFor(ix.byMD.get(date.slice(5)), date);
+      var oth = date > calLimitDate() ? [] : othersFor(ix.byMD.get(date.slice(5)), date);
       for (var r = 0; r < oth.length && !blue; r++) { blue = markOf(oth[r].e, oth[r].date) === 'flight'; if (blue) byr = oth[r].date.slice(0, 4); }
     }
     var cls = 'md' + (blue && !plan ? ' b' : cat ? ' e' : '') + (date === TODAY ? ' t' : '') + (vagIndex()[date] ? ' vg' : '');
