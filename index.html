@@ -566,7 +566,7 @@ button.row:hover { background: var(--fill); }
       <button type="button" data-z="month" aria-pressed="true">月</button>
       <button type="button" data-z="day" aria-pressed="false">日</button>
     </div>
-    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="rsvBtn" class="pill sm rsv-phone" aria-haspopup="dialog">予約取込</button><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button><button type="button" id="tuBtn" class="pill sm" aria-haspopup="dialog" aria-label="使い方を見る">使い方</button></span>
+    <span class="topr"><span id="status" class="status" role="status">読み込み中…</span><button type="button" id="rsvBtn" class="pill sm rsv-phone" aria-haspopup="dialog">予約取込</button><button type="button" id="bkBtn" class="pill sm" aria-haspopup="dialog">バックアップ</button><button type="button" id="insBtn" class="pill sm" hidden>ホーム画面に追加</button><button type="button" id="tuBtn" class="pill sm" aria-haspopup="dialog" aria-label="使い方を見る">使い方</button></span>
   </div>
 
   <div id="monthbar" class="monthbar">
@@ -1134,7 +1134,7 @@ var CAT_LABEL = {};
 CATS.forEach(function (c) { CAT_LABEL[c[0]] = c[1]; });
 var CHIPS = [['1日', 1], ['3日間', 3], ['1週間', 7], ['2週間', 14], ['1か月', 'm']];
 var LS_KEY = 'konohi-calendar-v1';
-var APP_VER = 'v76';
+var APP_VER = 'v77';
 
 var $ = function (id) { return document.getElementById(id); };
 var now = new Date();
@@ -3601,6 +3601,12 @@ $('tuNext').addEventListener('click', function () {
 });
 $('tuScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('tuScrim')) closeTu(); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('tuScrim').hidden) closeTu(); });
+if (!isStandalone()) $('insBtn').hidden = false;
+window.addEventListener('appinstalled', function () { $('insBtn').hidden = true; $('insRemind').hidden = true; });
+$('insBtn').addEventListener('click', function () {
+  if (deferredInstall) { try { deferredInstall.prompt(); return; } catch (e) {} }
+  openTu(1);
+});
 $('insGo').addEventListener('click', function () { $('insRemind').hidden = true; openTu(1); });
 $('insLater').addEventListener('click', function () { $('insRemind').hidden = true; lsSet(INS_SNZ, String(Date.now() + 3 * 86400000)); });
 $('insOff').addEventListener('click', function () { $('insRemind').hidden = true; lsSet(INS_KEY, '0'); });
