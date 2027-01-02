@@ -536,6 +536,17 @@ button.row:hover { background: var(--fill); }
 .tuarrow { position: fixed; font-size: 28px; width: 28px; text-align: center; animation: tubob .8s ease-in-out infinite; }
 @keyframes tubob { 50% { transform: translateY(5px); } }
 .tubub { position: fixed; background: #FFF3C4; color: #000; border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.5; font-weight: 600; box-shadow: var(--shadow); }
+.dmblock { position: fixed; inset: 0; z-index: 70; background: transparent; touch-action: none; }
+.dmcap { position: fixed; left: 12px; right: 12px; z-index: 80; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px;
+  background: #FFF3C4; color: #000; border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); font-size: 15px; font-weight: 600; line-height: 1.45; top: calc(8px + env(safe-area-inset-top, 0px)); }
+.dmcap.bot { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.dmcap span { flex: 1; min-width: 0; }
+.dmcap .btn { flex: none; min-height: 34px; padding: 0 12px; background: #fff; }
+.dmcur { position: fixed; z-index: 90; font-size: 34px; width: 36px; height: 36px; line-height: 36px; text-align: center; pointer-events: none; left: 50%; top: 50%;
+  transition: left var(--dmt, .7s) ease, top var(--dmt, .7s) ease; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.dmcur.tap { animation: dmtap .35s ease; }
+@keyframes dmtap { 50% { transform: scale(.75); } }
+.dmring { position: fixed; z-index: 75; pointer-events: none; border: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 0 0 4px rgba(255,59,48,.25); animation: tupulse 1s ease-in-out infinite; }
 .bkremind { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 25; max-width: 520px; margin: 0 auto;
   background: var(--bg); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 12px; display: grid; gap: 8px; }
 .bkremind p { margin: 0; font-size: 14px; line-height: 1.5; }
@@ -986,6 +997,11 @@ button.row:hover { background: var(--fill); }
     </div>
   </div>
 </div>
+
+<div id="dmBlock" class="dmblock" hidden></div>
+<div id="dmCap" class="dmcap" role="status" hidden><span id="dmText"></span><button type="button" id="dmSpeed" class="btn">速さ: ふつう</button><button type="button" id="dmStop" class="btn">とめる</button></div>
+<div id="dmCur" class="dmcur" aria-hidden="true" hidden>👆</div>
+<div id="dmRing" class="dmring" aria-hidden="true" hidden></div>
 
 <div id="bkRemind" class="bkremind" role="status" hidden>
   <p id="bkRemText"></p>
@@ -3230,8 +3246,8 @@ function tuPages() {
     if (mock) c.append(h('div', { class: 'tucall' }, mock, note ? h('span', { class: 'tubal', text: note }) : null));
     d.append(c); return d;
   }
-  function SHOW(label, ids, msg) {
-    return h('div', { class: 'bkbtns', style: 'margin:4px 0 10px' }, h('button', { type: 'button', class: 'btn', text: '👉 ' + label, onclick: function () { var pg = TU.i; closeTu(true); setTimeout(function () { pointAt(ids, msg, function () { openTu(pg); }); }, 250); } }));
+  function DEMO(label, key) {
+    return h('div', { class: 'bkbtns', style: 'margin:4px 0 10px' }, h('button', { type: 'button', class: 'btn red', text: '▶ ' + label, onclick: function () { runDemo(key); } }));
   }
   return [
     [H('ようこそ'), P('フライトカレンダーは、乗った飛行機や旅の予定をカレンダーに残して、地図や集計で振り返るアプリです。'),
@@ -3242,32 +3258,34 @@ function tuPages() {
       STEP(2, '期間・タイトル・メモを入れ、種類を選びます'),
       STEP(3, '日付の枠の中のリンクで、その日の便を入れます', mk('link', '＋ 搭乗便を追加'), '青い文字のリンク'),
       STEP(4, '右上の「追加」を押して保存します', mk('txt', '追加'), '保存はここ'),
-      SHOW('実際のボタンの場所を見る', 'fab', '予定を追加するときは、このボタンを押します'),
+      DEMO('実際の画面で操作を見る', 'add'),
       P('カレンダーの日付を押すと、その日の内容を見たり直したりできます。表示の単位は、上の「年・月・日」で切り替えます。')],
     [H('フライトを記録する'), P('日ごとに便名、出発・到着の空港と時刻を入れます。'),
       STEP(1, '便名を入れると、空港や時刻が補われることがあります', mk('field', 'JL 9')),
       STEP(2, '経由・乗り継ぎ便は、リンクで便を足して順番に並べます', mk('link', '＋ 搭乗便を追加'), '便を足すとき'),
       STEP(3, '誰が乗ったかを選びます', h('span', { class: 'tuchips' }, mk('chip', '自分'), mk('chip', '家族')), '「搭乗者」の名前の丸'),
-      STEP(4, '記憶があいまいな便は、確かさを選びます', h('span', { class: 'tuchips' }, mk('chip', '確実'), mk('chip', 'たぶん'), mk('chip', 'うろ覚え')), '「確かさ」の選択')],
+      STEP(4, '記憶があいまいな便は、確かさを選びます', h('span', { class: 'tuchips' }, mk('chip', '確実'), mk('chip', 'たぶん'), mk('chip', 'うろ覚え')), '「確かさ」の選択'),
+      DEMO('実際の画面で入力のデモを見る', 'flight')],
     [H('地図と分析'),
       STEP(1, '画面中ほどの「累積搭乗」の丸いボタンを押します', mk('pill', '累積搭乗 12回'), 'ここから旅の記録が開きます'),
       STEP(2, '上の切り替えで「地図」と「分析」を行き来します', h('span', { class: 'tuseg' }, mk('segon', '地図'), mk('seg', '分析')), '左右を押して切り替え'),
-      SHOW('実際のボタンの場所を見る', 'stBtn', 'ここを押すと地図と分析が開きます'),
+      DEMO('実際の画面で操作を見る', 'map'),
       P('地図では航路の表示・時系列の再生・地球儀への切り替え、分析では搭乗回数や距離、空港・航空会社の集計、搭乗日の割合が見られます。メンバーごとに絞り込むこともできます。')],
     [H('あいまいな搭乗'), P('日付がはっきりしない昔の搭乗も、年・季節・月・週・日のどれかだけで記録できます。カレンダーには点線の印で表示され、通常の予定と区別できます。'),
       STEP(1, '予定の追加画面の、このリンクから', mk('link', '＋ あいまいな搭乗(日付が分からない便)を登録'), '日付の枠の下にあります'),
-      STEP(2, 'または、旅の記録の「分析」画面のこのボタンから', mk('wide', 'あいまいな搭乗を登録(日付が分からない便)'), '分析タブの上のほう')],
+      STEP(2, 'または、旅の記録の「分析」画面のこのボタンから', mk('wide', 'あいまいな搭乗を登録(日付が分からない便)'), '分析タブの上のほう'),
+      DEMO('実際の画面で登録のデモを見る', 'vague')],
     [H('予約を取り込む'), P('予約メールや予約詳細画面のスクリーンショットから、便の情報を読み取って予定にできます。'),
       STEP(1, '上の「予約取込」を押します', mk('pill', '予約取込'), '画面上部にあります'),
       STEP(2, '文章を貼り付けるか、画像を選びます', h('span', { class: 'tuchips' }, mk('btn', '貼り付け'), mk('btn', '画像から読み取る')), '画像ならこちら'),
       STEP(3, '黄色い欄(時刻など)を元の画面と見比べて直し、「カレンダーに追加」を押します', mk('btn', 'カレンダーに追加'), '追加の前に必ず確認'),
-      SHOW('実際のボタンの場所を見る', ['rsvBtn', 'rsvBtn2'], '予約の取り込みはここから'),
+      DEMO('実際の画面で操作を見る', 'rsv'),
       N('読み取りはこの端末の中で行われます。')],
     [H('バックアップの作り方'), P('次の手順で、記録をファイルに保存できます。'),
       STEP(1, '上の「バックアップ」を押します', mk('pill', 'バックアップ'), '画面上部にあります'),
       STEP(2, 'ファイルに書き出します(iPadは「共有して保存」が便利です)', h('span', { class: 'tuchips' }, mk('btn', 'ファイルに書き出す'), mk('btn', '共有して保存')), 'どちらかを押す'),
       STEP(3, 'iCloud Driveなど、端末の外からも見える場所に保存します'),
-      SHOW('実際のボタンの場所を見る', 'bkBtn', 'バックアップはここから'),
+      DEMO('実際の画面でバックアップ画面を見る', 'backup'),
       P('元に戻すときは、同じ画面の「読み込み」から、保存したファイルを選びます。「追加する」で今の記録に足すか、「すべて置き換える」で完全に戻せます。別の端末に引っ越すときも同じ手順です。'),
       N('「予定をコピー」を使うと、ファイルを介さず、別の端末へ貼り付けて移すこともできます。')],
     [H('バックアップのお知らせ'), P('記録が1年分ほどたまったとき、最後のバックアップから1か月以上たったとき、前回から記録が20件以上増えたときに、バックアップをすすめる表示を出します。'),
@@ -3277,6 +3295,176 @@ function tuPages() {
       P('オンに戻すときは、バックアップ画面の「お知らせ」か、下のボタンから。')]
   ];
 }
+/* ---------- 操作のデモ(実際の画面を自動で操作して見せる。保存はしません) ---------- */
+var DM = { run: false, stop: false, cancel: null };
+var DM_SPEEDS = [['ゆっくり', 2.2], ['ふつう', 1.5], ['はやい', 1]], DM_SP_KEY = 'konohi-calendar-demospeed';
+function dmSp() { var i = Number(lsGet(DM_SP_KEY)); return DM_SPEEDS[i >= 0 && i < 3 && lsGet(DM_SP_KEY) != null ? i : 1]; }
+function dmSpUi() { var sp = dmSp(); $('dmSpeed').textContent = '速さ: ' + sp[0]; $('dmCur').style.setProperty('--dmt', (0.7 * sp[1]).toFixed(2) + 's'); }
+function dmSleep(ms) {
+  return new Promise(function (res, rej) {
+    if (DM.stop) { rej('stop'); return; }
+    var t = setTimeout(function () { DM.cancel = null; res(); }, Math.round(ms * dmSp()[1]));
+    DM.cancel = function () { clearTimeout(t); DM.cancel = null; rej('stop'); };
+  });
+}
+function dmVisible(e) { return e && !e.hidden && e.getClientRects().length > 0; }
+async function dmFind(sel) {
+  for (var k = 0; k < 20; k++) {
+    var list = [].concat(sel), el = null;
+    for (var i = 0; i < list.length && !el; i++) {
+      var q = list[i], e = typeof q === 'function' ? q() : document.querySelector(q);
+      if (dmVisible(e)) el = e;
+    }
+    if (el) return el;
+    await dmSleep(100);
+  }
+  throw new Error('demo target not found: ' + sel);
+}
+function dmSay(text, rect) {
+  var c = $('dmCap'); $('dmText').textContent = text;
+  var mid = rect ? rect.top + rect.height / 2 : window.innerHeight;
+  c.classList.toggle('bot', mid < window.innerHeight * 0.5);
+  c.hidden = false;
+}
+function dmRing(el) {
+  var rg = $('dmRing');
+  if (!el) { rg.hidden = true; return; }
+  var r = el.getBoundingClientRect();
+  rg.style.cssText = 'left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px';
+  rg.hidden = false;
+}
+async function dmGo(el, text) {
+  try { el.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) {}
+  await dmSleep(120);
+  var r = el.getBoundingClientRect(), cur = $('dmCur');
+  dmSay(text, r);
+  cur.hidden = false;
+  cur.style.left = Math.round(r.left + Math.min(r.width * 0.6, r.width - 8) - 18) + 'px';
+  cur.style.top = Math.round(r.top + r.height * 0.55 - 4) + 'px';
+  dmRing(el);
+  await dmSleep(900);
+  return r;
+}
+async function dmTap(sel, text) {
+  var el = await dmFind(sel);
+  await dmGo(el, text);
+  var cur = $('dmCur'); cur.classList.remove('tap'); void cur.offsetWidth; cur.classList.add('tap');
+  await dmSleep(320);
+  el.click();
+  dmRing(null);
+  await dmSleep(500);
+}
+async function dmHi(sel, text, ms) {
+  var el = await dmFind(sel);
+  await dmGo(el, text);
+  await dmSleep(ms || 1800);
+  dmRing(null);
+}
+async function dmType(sel, value, text) {
+  var el = await dmFind(sel);
+  await dmGo(el, text);
+  try { el.focus({ preventScroll: true }); } catch (e) {}
+  var chars = (el.type === 'date' || el.type === 'time') ? [value] : value.split(''), cur = '';
+  for (var i = 0; i < chars.length; i++) {
+    cur = (el.type === 'date' || el.type === 'time') ? value : value.slice(0, i + 1);
+    el.value = cur;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await dmSleep(el.type === 'date' || el.type === 'time' ? 200 : 110);
+  }
+  dmRing(null);
+  await dmSleep(500);
+}
+function dmByText(scope, cls, t) {
+  return function () {
+    var r = document.querySelectorAll(scope + ' ' + cls), i;
+    for (i = 0; i < r.length; i++) if (r[i].textContent.indexOf(t) >= 0) return r[i];
+    return null;
+  };
+}
+var DM_FLT = '#dayList .flt:not(.mv) ';
+var DEMOS = {
+  add: async function () {
+    await dmTap('#fab', 'まず、右下の「＋」ボタンを押します');
+    await dmType('#fTitle', '沖縄旅行', 'タイトルを入れます');
+    await dmType('#fNote', '家族で初めての沖縄', 'メモも残せます(空でも大丈夫です)');
+    await dmTap('#durPlus', '「＋」を押すと、期間が1日ずつ長くなります');
+    await dmTap('#durPlus', 'もう1日、長くします');
+    await dmHi('#save', '最後に、この「追加」を押すと保存されます(デモでは保存しません)', 2200);
+  },
+  flight: async function () {
+    await dmTap('#fab', '予定の追加画面を開きます');
+    await dmType('#fTitle', '沖縄旅行', 'タイトルを入れます');
+    await dmTap(dmByText('#dayList', '.addflt', '搭乗便を追加'), '日付の枠の中の「＋ 搭乗便を追加」を押します');
+    await dmType(DM_FLT + '.l1 input', 'JL907', '便名を入れます(例 JL907)');
+    await dmType(DM_FLT + 'input[aria-label$="出発地"]', '羽田', '出発地を入れます');
+    await dmType(DM_FLT + 'input[aria-label$="出発時刻"]', '09:00', '出発時刻を入れます');
+    await dmType(DM_FLT + 'input[aria-label$="到着地"]', '那覇', '到着地を入れます');
+    await dmType(DM_FLT + 'input[aria-label$="到着時刻"]', '11:50', '到着時刻を入れます');
+    await dmHi(DM_FLT + '.fwho', '「搭乗者」では、誰が乗ったかを選べます', 2000);
+    await dmTap(dmByText('#dayList', '.memchip', 'たぶん'), '記憶があいまいなときは「確かさ」を選びます。ここでは「たぶん」');
+    await dmTap(dmByText('#dayList', '.memchip', '確実'), '確実なら「確実」のままにします');
+    await dmHi('#save', '入力できたら「追加」を押して保存します(デモでは保存しません)', 2200);
+  },
+  map: async function () {
+    await dmTap('#stBtn', '画面中ほどの「累積搭乗」のボタンを押します');
+    await dmHi('#stNum', '搭乗回数や距離などの集計が見られます', 1800);
+    await dmTap('#trOpen', 'ここから、地図と分析の画面を開きます');
+    await dmSleep(1500);
+    await dmTap('#trScrim [data-tab="stats"]', '「分析」を押すと、集計に切り替わります');
+    await dmSleep(600);
+    await dmTap('#trScrim [data-tab="map"]', '「地図」に戻ると、乗った航路が表示されます');
+    await dmSleep(800);
+  },
+  vague: async function () {
+    await dmTap('#fab', '予定の追加画面を開きます');
+    await dmTap(dmByText('#dayList', '.addflt', 'あいまいな搭乗'), '日付の枠の下の「あいまいな搭乗」を押します');
+    await dmTap('#vgP [data-p="m"]', '分かる細かさを選びます。ここでは「月」');
+    await dmType('#vgY', '2015', '年を入れます');
+    await dmHi('#vgFl', '便名や航空会社が分かれば、ここに入れます。分からなければ空でも登録できます', 2400);
+    await dmHi('#vgSave', '最後に「追加」を押すと登録されます(デモでは登録しません)', 2200);
+  },
+  rsv: async function () {
+    await dmTap(['#rsvBtn', '#rsvBtn2'], '上の「予約取込」を押します');
+    await dmType('#rsvText', '2027/03/05 JL907 羽田 09:00 → 那覇 11:50', '予約メールの文章などを貼り付けます(例)');
+    await dmTap('#rsvParse', '「読み取る」を押します');
+    await dmHi('#rsvList', '読み取った便がここに出ます。内容は直せます', 2200);
+    await dmHi('#rsvAdd', '確認できたら「カレンダーに追加」を押します(デモでは追加しません)', 2200);
+  },
+  backup: async function () {
+    await dmTap('#bkBtn', '上の「バックアップ」を押します');
+    await dmHi('#bkExport', '「ファイルに書き出す」で、記録をファイルに保存できます(iPadは「共有して保存」)', 2600);
+    await dmHi('#bkCopy', '「予定をコピー」なら、別の端末に貼り付けて移せます', 2200);
+    await dmHi('#bkImportWrap', 'ここから、保存したファイルを読み込んで元に戻せます', 2200);
+    await dmHi('#bkRemSw', 'このスイッチで、バックアップのお知らせをオン・オフできます', 2400);
+  }
+};
+var DM_CLOSE = [['vgScrim', 'vgDone'], ['rsvScrim', 'rsvClose'], ['trScrim', 'trClose'], ['stScrim', 'stClose'], ['bkScrim', 'bkClose'], ['scrim', 'cancel']];
+async function runDemo(key) {
+  if (DM.run) return;
+  var pg = TU.i, was = {};
+  DM_CLOSE.forEach(function (p) { was[p[0]] = !$(p[0]).hidden; });
+  closeTu(true);
+  DM.run = true; DM.stop = false; dmSpUi();
+  $('dmBlock').hidden = false; $('dmCur').hidden = true; $('dmCur').style.left = '50%'; $('dmCur').style.top = '60%';
+  try {
+    await dmSleep(250);
+    await DEMOS[key]();
+    dmRing(null);
+    dmSay('デモは以上です。実際に操作するときは、同じ手順で進めてください。');
+    await dmSleep(2000);
+  } catch (e) {
+    if (e !== 'stop') { try { console.error(e); } catch (e2) {} }
+  }
+  DM.stop = true;
+  DM_CLOSE.forEach(function (p) { if (!was[p[0]] && !$(p[0]).hidden) { try { $(p[1]).click(); } catch (e) {} } });
+  rsv.rows = []; try { renderRsv(); $('rsvText').value = ''; rsvMsg(''); } catch (e) {}
+  $('dmBlock').hidden = true; $('dmCap').hidden = true; $('dmCur').hidden = true; dmRing(null);
+  DM.run = false;
+  openTu(pg);
+}
+$('dmSpeed').addEventListener('click', function () { var i = (Number(lsGet(DM_SP_KEY) != null ? lsGet(DM_SP_KEY) : 1) + 1) % 3; lsSet(DM_SP_KEY, String(i)); dmSpUi(); });
+$('dmStop').addEventListener('click', function () { DM.stop = true; if (DM.cancel) DM.cancel(); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && DM.run) { DM.stop = true; if (DM.cancel) DM.cancel(); ev.stopPropagation(); } }, true);
 function renderTu() {
   var pages = tuPages(), i = TU.i;
   var b = $('tuBody');
