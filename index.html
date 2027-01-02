@@ -3194,17 +3194,17 @@ async function applyImport(mode) {
 
 /* ---------- 使い方(チュートリアル) ---------- */
 var TU = { i: 0 };
-function pointAt(ids, msg) {
+function pointAt(ids, msg, done) {
   var el = null;
   [].concat(ids).forEach(function (id) { var e = $(id); if (!el && e && e.getBoundingClientRect().width > 0) el = e; });
-  if (!el) return;
+  if (!el) { if (done) done(); return; }
   var old = document.getElementById('tuPtr'); if (old) old.remove();
   var r = el.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
   var wrap = h('div', { id: 'tuPtr', class: 'tuptr' });
   var ring = h('div', { class: 'turing' });
   ring.style.cssText = 'left:' + (r.left - 5) + 'px;top:' + (r.top - 5) + 'px;width:' + (r.width + 10) + 'px;height:' + (r.height + 10) + 'px;border-radius:' + (r.width < 80 && r.height > 40 ? '50%' : '16px');
   var below = r.top + r.height / 2 < vh * 0.55;
-  var bub = h('div', { class: 'tubub ' + (below ? 'dn' : 'up') }, h('span', { text: '💬 ' + msg }));
+  var bub = h('div', { class: 'tubub ' + (below ? 'dn' : 'up') }, h('span', { text: msg }));
   var bw = Math.min(260, vw - 24), left = Math.max(12, Math.min(vw - bw - 12, r.left + r.width / 2 - bw / 2));
   bub.style.width = bw + 'px'; bub.style.left = left + 'px';
   if (below) bub.style.top = (r.bottom + 40) + 'px'; else bub.style.bottom = (vh - r.top + 40) + 'px';
@@ -3213,9 +3213,10 @@ function pointAt(ids, msg) {
   if (below) ar.style.top = (r.bottom - 2) + 'px'; else ar.style.bottom = (vh - r.top - 2) + 'px';
   wrap.append(ring, ar, bub);
   document.body.append(wrap);
-  var kill = function () { if (wrap.parentNode) wrap.remove(); document.removeEventListener('pointerdown', kill, true); };
+  var fin = false;
+  var kill = function () { if (fin) return; fin = true; if (wrap.parentNode) wrap.remove(); document.removeEventListener('pointerdown', kill, true); if (done) setTimeout(done, 150); };
   setTimeout(function () { document.addEventListener('pointerdown', kill, true); }, 300);
-  setTimeout(kill, 9000);
+  setTimeout(kill, 7000);
 }
 function tuPages() {
   function P(t) { return h('p', { text: t }); }
@@ -3226,11 +3227,11 @@ function tuPages() {
   function STEP(n, text, mock, note) {
     var d = h('div', { class: 'tustep' }, h('span', { class: 'tunum', text: String(n) }));
     var c = h('div', { class: 'tustc' }, h('div', { text: text }));
-    if (mock) c.append(h('div', { class: 'tucall' }, mock, note ? h('span', { class: 'tubal', text: '💬 ' + note }) : null));
+    if (mock) c.append(h('div', { class: 'tucall' }, mock, note ? h('span', { class: 'tubal', text: note }) : null));
     d.append(c); return d;
   }
   function SHOW(label, ids, msg) {
-    return h('div', { class: 'bkbtns', style: 'margin:4px 0 10px' }, h('button', { type: 'button', class: 'btn', text: '👉 ' + label, onclick: function () { closeTu(true); setTimeout(function () { pointAt(ids, msg); }, 250); } }));
+    return h('div', { class: 'bkbtns', style: 'margin:4px 0 10px' }, h('button', { type: 'button', class: 'btn', text: '👉 ' + label, onclick: function () { var pg = TU.i; closeTu(true); setTimeout(function () { pointAt(ids, msg, function () { openTu(pg); }); }, 250); } }));
   }
   return [
     [H('ようこそ'), P('フライトカレンダーは、乗った飛行機や旅の予定をカレンダーに残して、地図や集計で振り返るアプリです。'),
