@@ -235,6 +235,7 @@ button.row:hover { background: var(--fill); }
 .row .meta { color: var(--muted); font-size: 13px; }
 .row .meta b { color: var(--c, var(--muted)); font-weight: 600; }
 .row .note { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.vertag { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 6px; vertical-align: 2px; letter-spacing: 0; }
 .tag-ex { font-size: 11px; color: var(--muted); border: 1px dashed var(--muted); border-radius: 4px; padding: 0 5px; margin-left: 6px; font-weight: 400; vertical-align: 1px; }
 .empty { padding: 14px 12px; color: var(--muted); font-size: 14px; }
 .yg + .yg { margin-top: 10px; }
@@ -501,13 +502,15 @@ button.row:hover { background: var(--fill); }
   .sheet { animation: rise .22s ease-out; }
   @keyframes rise { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 }
-.tu-sheet { max-width: 520px; }
-.tu-body { padding: 4px 4px 8px; min-height: 260px; }
+.tu-sheet { max-width: 520px; display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.tu-body { padding: 4px 4px 8px; min-height: 200px; flex: 1 1 auto; overflow: auto; -webkit-overflow-scrolling: touch; }
 .tu-body h3 { margin: 6px 0 8px; font-size: 20px; }
 .tu-body p, .tu-body li { font-size: 15px; line-height: 1.6; margin: 0 0 10px; }
 .tu-body ul, .tu-body ol { margin: 0 0 10px; padding-left: 22px; }
 .tu-body .tu-note { background: var(--surface); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
-.tu-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }
+.tu-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; flex: none; padding-bottom: var(--sbx); }
+.tudet { margin: 0 0 10px; background: var(--surface); border-radius: 12px; padding: 10px 12px; }
+.tudet summary { font-weight: 700; font-size: 15px; cursor: pointer; margin-bottom: 4px; }
 .tu-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .tu-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
 .tu-dots i.on { background: var(--accent); }
@@ -539,7 +542,7 @@ button.row:hover { background: var(--fill); }
 .dmblock { position: fixed; inset: 0; z-index: 70; background: transparent; touch-action: none; }
 .dmcap { position: fixed; left: 12px; right: 12px; z-index: 80; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px;
   background: #FFF3C4; color: #000; border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); font-size: 15px; font-weight: 600; line-height: 1.45; top: calc(8px + env(safe-area-inset-top, 0px)); }
-.dmcap.bot { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.dmcap.bot { top: auto; bottom: calc(10px + var(--sbx) + env(safe-area-inset-bottom, 0px)); }
 .dmcap span { flex: 1; min-width: 0; }
 .dmcap .btn { flex: none; min-height: 34px; padding: 0 12px; background: #fff; }
 .dmcur { position: fixed; z-index: 90; font-size: 34px; width: 36px; height: 36px; line-height: 36px; text-align: center; pointer-events: none; left: 50%; top: 50%;
@@ -547,7 +550,9 @@ button.row:hover { background: var(--fill); }
 .dmcur.tap { animation: dmtap .35s ease; }
 @keyframes dmtap { 50% { transform: scale(.75); } }
 .dmring { position: fixed; z-index: 75; pointer-events: none; border: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 0 0 4px rgba(255,59,48,.25); animation: tupulse 1s ease-in-out infinite; }
-.bkremind { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 25; max-width: 520px; margin: 0 auto;
+:root { --sbx: 0px; }
+.insremind { z-index: 24; }
+.bkremind { position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--sbx) + env(safe-area-inset-bottom, 0px)); z-index: 25; max-width: 520px; margin: 0 auto;
   background: var(--bg); border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 12px; display: grid; gap: 8px; }
 .bkremind p { margin: 0; font-size: 14px; line-height: 1.5; }
 .rsvrow input.ocrchk { background: #fff3c4; color: #000; }
@@ -555,7 +560,7 @@ button.row:hover { background: var(--fill); }
 
 <div class="app">
   <div class="top">
-    <h1>フライトカレンダー</h1>
+    <h1>フライトカレンダー<span id="verTag" class="vertag"></span></h1>
     <div id="seg" class="seg" role="group" aria-label="表示の単位(ピンチでも切り替えられます)">
       <button type="button" data-z="year" aria-pressed="false">年</button>
       <button type="button" data-z="month" aria-pressed="true">月</button>
@@ -998,6 +1003,14 @@ button.row:hover { background: var(--fill); }
   </div>
 </div>
 
+<div id="insRemind" class="bkremind insremind" role="status" hidden>
+  <p>ホーム画面にアイコンを追加すると、アプリのように全画面で開けます。ブラウザの画面のままだと、しばらく開かないときに保存した記録が消えることがあります。</p>
+  <div class="bkbtns">
+    <button type="button" id="insGo" class="btn red">追加の手順を見る</button>
+    <button type="button" id="insLater" class="btn">あとで</button>
+    <button type="button" id="insOff" class="btn">今後は表示しない</button>
+  </div>
+</div>
 <div id="dmBlock" class="dmblock" hidden></div>
 <div id="dmCap" class="dmcap" role="status" hidden><span id="dmText"></span><button type="button" id="dmSpeed" class="btn">速さ: ふつう</button><button type="button" id="dmStop" class="btn">とめる</button></div>
 <div id="dmCur" class="dmcur" aria-hidden="true" hidden>👆</div>
@@ -1121,6 +1134,7 @@ var CAT_LABEL = {};
 CATS.forEach(function (c) { CAT_LABEL[c[0]] = c[1]; });
 var CHIPS = [['1日', 1], ['3日間', 3], ['1週間', 7], ['2週間', 14], ['1か月', 'm']];
 var LS_KEY = 'konohi-calendar-v1';
+var APP_VER = 'v76';
 
 var $ = function (id) { return document.getElementById(id); };
 var now = new Date();
@@ -1743,11 +1757,13 @@ function openVg() {
   $('vgScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('vgScrim')) cl(); });
 })();
 var byCache = null;
+/* 見本(例)の記録は、自分の記録が1件もないあいだだけ、地図・集計・年の色に使う */
+function exUse(e) { return !e.example || !state.events.some(function (x) { return x && !x.example; }); }
 function boardYears() {
   if (byCache) return byCache;
   var set = {};
   state.events.forEach(function (e) {
-    if (!e || e.example) return;
+    if (!e || !exUse(e)) return;
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) { var d = i === 0 ? e.date : addDays(e.date, i); if (boardingOn(e, d) || plannedOn(e, d)) set[d.slice(0, 4)] = 1; }
   });
@@ -2878,7 +2894,7 @@ function remindReason() {
 }
 var remShown = false;
 function checkRemind() {
-  if (remShown || !$('tuScrim').hidden || !$('bkScrim').hidden) return;
+  if (remShown || !$('tuScrim').hidden || !$('bkScrim').hidden || !$('insRemind').hidden) return;
   var r = remindReason();
   if (!r) return;
   remShown = true;
@@ -3208,6 +3224,31 @@ async function applyImport(mode) {
   }
 }
 
+/* ---------- ホーム画面への追加 ---------- */
+var INS_KEY = 'konohi-calendar-installhint', INS_SNZ = 'konohi-calendar-installsnooze', INS_N = 'konohi-calendar-installshown', LAUNCH_KEY = 'konohi-calendar-launches';
+var UA = navigator.userAgent || '';
+var IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var IS_IPHONE = /iPhone|iPod/.test(UA);
+var IS_ANDROID = /Android/.test(UA);
+var IS_MAC = !IS_IOS && /Macintosh/.test(UA);
+function isStandalone() {
+  try { return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; }
+}
+/* iPhone・iPadのSafariは、画面の下のバー(戻る・進む・共有など)が重なることがあるため、下に余白をとる */
+try { document.documentElement.style.setProperty('--sbx', IS_IOS && !isStandalone() ? '56px' : '0px'); } catch (e) {}
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); deferredInstall = ev; });
+function checkInstall() {
+  if (isStandalone() || lsGet(INS_KEY) === '0' || !lsGet(TU_KEY)) return;
+  if (!$('tuScrim').hidden || !$('bkScrim').hidden || !$('bkRemind').hidden) return;
+  if (Number(lsGet(LAUNCH_KEY) || 0) < 2) return;
+  if (Date.now() < Number(lsGet(INS_SNZ) || 0) || Number(lsGet(INS_N) || 0) >= 4) return;
+  lsSet(INS_N, String(Number(lsGet(INS_N) || 0) + 1));
+  lsSet(INS_SNZ, String(Date.now() + 2 * 86400000));
+  $('insRemind').hidden = false;
+}
+lsSet(LAUNCH_KEY, String(Number(lsGet(LAUNCH_KEY) || 0) + 1));
+
 /* ---------- 使い方(チュートリアル) ---------- */
 var TU = { i: 0 };
 function pointAt(ids, msg, done) {
@@ -3234,6 +3275,52 @@ function pointAt(ids, msg, done) {
   setTimeout(function () { document.addEventListener('pointerdown', kill, true); }, 300);
   setTimeout(kill, 7000);
 }
+function installBlocks() {
+  function mk(kind, text) { var b = h('span', { class: 'tumock ' + kind, text: text }); b.setAttribute('aria-hidden', 'true'); return b; }
+  function STEP(n, text, mock, note) {
+    var d = h('div', { class: 'tustep' }, h('span', { class: 'tunum', text: String(n) }));
+    var c = h('div', { class: 'tustc' }, h('div', { text: text }));
+    if (mock) c.append(h('div', { class: 'tucall' }, mock, note ? h('span', { class: 'tubal', text: note }) : null));
+    d.append(c); return d;
+  }
+  var box = h('div');
+  if (isStandalone()) { box.append(h('p', { class: 'tu-note', text: 'いま、すでにホーム画面のアプリとして開いています。この手順は不要です。' })); return box; }
+  var sets = {
+    iphone: ['iPhone(Safari)', [
+      ['画面の下にある「共有」ボタンを押します', mk('pill', '共有 ⬆︎'), '四角から矢印が出ているボタン'],
+      ['メニューを上にスクロールして「ホーム画面に追加」を押します', mk('btn', 'ホーム画面に追加'), '見つからないときは下へスクロール'],
+      ['右上の「追加」を押します', mk('txt', '追加'), 'ホーム画面にアイコンができます'],
+      ['これからは、ホーム画面のアイコンから開きます', null, null]]],
+    ipad: ['iPad(Safari)', [
+      ['画面の右上にある「共有」ボタンを押します', mk('pill', '共有 ⬆︎'), '四角から矢印が出ているボタン'],
+      ['「ホーム画面に追加」を押します', mk('btn', 'ホーム画面に追加'), null],
+      ['右上の「追加」を押します', mk('txt', '追加'), null],
+      ['これからは、ホーム画面のアイコンから開きます', null, null]]],
+    mac: ['Mac(Safari)', [
+      ['画面上のメニューバーで「ファイル」を押します', mk('pill', 'ファイル'), null],
+      ['「Dockに追加」を押します', mk('btn', 'Dockに追加…'), 'macOS Sonoma以降'],
+      ['名前を確認して「追加」を押します', mk('txt', '追加'), null],
+      ['これからは、Dockのアイコンから開きます', null, null]]],
+    android: ['Android(Chrome)', [
+      ['右上の「︙」メニューを押します', mk('pill', '︙'), null],
+      ['「ホーム画面に追加」または「アプリをインストール」を押します', mk('btn', 'アプリをインストール'), null],
+      ['表示された画面で「インストール」(または「追加」)を押します', null, null],
+      ['これからは、ホーム画面のアイコンから開きます', null, null]]]
+  };
+  var mine = IS_IPHONE ? 'iphone' : IS_IOS ? 'ipad' : IS_ANDROID ? 'android' : IS_MAC ? 'mac' : 'android';
+  var order = [mine].concat(['iphone', 'ipad', 'mac', 'android'].filter(function (k) { return k !== mine; }));
+  order.forEach(function (k, i) {
+    var st = sets[k], body = h('div');
+    st[1].forEach(function (x, j) { body.append(STEP(j + 1, x[0], x[1], x[2])); });
+    var det = h('details', { class: 'tudet' }, h('summary', { text: st[0] + (i === 0 ? '(お使いの端末)' : '') }), body);
+    if (i === 0) det.open = true;
+    box.append(det);
+  });
+  if (deferredInstall) {
+    box.append(h('div', { class: 'bkbtns', style: 'margin:8px 0' }, h('button', { type: 'button', class: 'btn red', text: '今すぐインストール', onclick: function () { try { deferredInstall.prompt(); } catch (e) {} } })));
+  }
+  return box;
+}
 function tuPages() {
   function P(t) { return h('p', { text: t }); }
   function N(t) { return h('p', { class: 'tu-note', text: t }); }
@@ -3252,7 +3339,13 @@ function tuPages() {
   return [
     [H('ようこそ'), P('フライトカレンダーは、乗った飛行機や旅の予定をカレンダーに残して、地図や集計で振り返るアプリです。'),
       STEP(1, '日付ごとに、フライト(便名・空港・時刻)を記録できます'), STEP(2, '乗った航路を地図や地球儀で眺められます'), STEP(3, '家族など複数人の搭乗も、色分けして記録できます'),
-      N('記録はこの端末のブラウザ内にだけ保存され、外部のサーバーには送られません。そのぶん、端末の故障やブラウザのデータ削除で消えることがあります。バックアップの作り方はこのあと説明します。')],
+      N('記録はこの端末のブラウザ内にだけ保存され、外部のサーバーには送られません。そのぶん、端末の故障やブラウザのデータ削除で消えることがあります。バックアップの作り方はこのあと説明します。'),
+      N('カレンダーに「例」と付いた記録は、使い方を見るための見本です。自分の記録を入れると、地図や集計には使われなくなります。不要になったら、カレンダーの下の「サンプルを削除」で消せます。')],
+    [H('ホーム画面に追加する(おすすめ)'),
+      P('ホーム画面にアイコンを置くと、アプリのように全画面で開けます。ブラウザのバーが出ないので見やすく、操作もしやすくなります。'),
+      N('Safariなどのブラウザのままだと、しばらく開かないときに、保存した記録が消えることがあります。ホーム画面に追加したアプリは、この対象外です。'),
+      installBlocks(),
+      N('ホーム画面のアプリは、ブラウザで入れた記録とは別の保管場所になります。すでにブラウザで記録を入れている場合は、先にバックアップを書き出して、ホーム画面のアプリで読み込んでください。')],
     [H('予定を追加する'),
       STEP(1, '右下の赤い丸いボタンを押します', mk('tufab', '＋'), '右下にあるボタン'),
       STEP(2, '期間・タイトル・メモを入れ、種類を選びます'),
@@ -3495,25 +3588,44 @@ function openTu(startAt) {
 }
 function closeTu(skip) {
   $('tuScrim').hidden = true;
-  if (skip !== true) setTimeout(checkRemind, 300);
+  if (skip !== true) setTimeout(function () { checkInstall(); checkRemind(); }, 300);
 }
+$('verTag').textContent = APP_VER;
 $('tuBtn').addEventListener('click', function () { openTu(0); });
-$('bkTu').addEventListener('click', function () { openTu(6); });
+$('bkTu').addEventListener('click', function () { openTu(7); });
 $('tuClose').addEventListener('click', function () { closeTu(); });
-$('tuPrev').addEventListener('click', function () { if (TU.i > 0) { TU.i--; renderTu(); $('tuScrim').querySelector('.sheet').scrollTop = 0; } });
+$('tuPrev').addEventListener('click', function () { if (TU.i > 0) { TU.i--; renderTu(); $('tuBody').scrollTop = 0; } });
 $('tuNext').addEventListener('click', function () {
   if (TU.i >= tuPages().length - 1) { closeTu(); return; }
-  TU.i++; renderTu(); $('tuScrim').querySelector('.sheet').scrollTop = 0;
+  TU.i++; renderTu(); $('tuBody').scrollTop = 0;
 });
 $('tuScrim').addEventListener('mousedown', function (ev) { if (ev.target === $('tuScrim')) closeTu(); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('tuScrim').hidden) closeTu(); });
+$('insGo').addEventListener('click', function () { $('insRemind').hidden = true; openTu(1); });
+$('insLater').addEventListener('click', function () { $('insRemind').hidden = true; lsSet(INS_SNZ, String(Date.now() + 3 * 86400000)); });
+$('insOff').addEventListener('click', function () { $('insRemind').hidden = true; lsSet(INS_KEY, '0'); });
 $('bkRemSw').addEventListener('click', function () { setRem(!remOn()); });
 $('bkRemGo').addEventListener('click', function () { $('bkRemind').hidden = true; openBk(); });
 $('bkRemLater').addEventListener('click', function () { $('bkRemind').hidden = true; lsSet(SNZ_KEY, String(Date.now() + 7 * 86400000)); });
 $('bkRemOff').addEventListener('click', function () { setRem(false); bkMsg(''); });
+function sampleEvents() {
+  function ev(i, date, end, title, note, cat, fl) {
+    var f = {}; Object.keys(fl).forEach(function (d) { f[d] = fl[d].map(function (a) { return { no: a[0], from: a[1], dep: a[2], to: a[3], arr: a[4] }; }); });
+    return { id: 'ex' + i, date: date, endDate: end, title: title, note: note, cat: cat, dayNotes: {}, flights: f, moves: {}, createdAt: 1000 + i, example: true };
+  }
+  return [
+    ev(1, '2026-07-18', '2026-07-20', '沖縄旅行(見本)', '家族で初めての沖縄。見本の記録です。', 'family',
+      { '2026-07-18': [['JL907', 'HND', '09:00', 'OKA', '11:50']], '2026-07-20': [['JL908', 'OKA', '17:30', 'HND', '19:45']] }),
+    ev(2, '2026-09-03', '2026-09-04', '北海道出張(見本)', '日帰りに近い出張。見本の記録です。', 'work',
+      { '2026-09-03': [['NH51', 'HND', '08:00', 'CTS', '09:35']], '2026-09-04': [['NH70', 'CTS', '18:00', 'HND', '19:40']] }),
+    ev(3, '2026-11-10', '2026-11-14', 'ハワイ旅行(見本)', '初めての海外。見本の記録です。', 'travel',
+      { '2026-11-10': [['NH186', 'HND', '21:00', 'HNL', '09:30']], '2026-11-14': [['NH185', 'HNL', '12:30', 'HND', '16:00']] })
+  ];
+}
 function firstRun() {
   if (lsGet(TU_KEY)) return;
   if (recCount() > 0) { lsSet(TU_KEY, '1'); return; }
+  if (!state.events.length && state.mode === 'local') { state.events = sampleEvents(); saveLocal(); try { render(); } catch (e) {} }
   openTu(0);
 }
 
@@ -4159,8 +4271,9 @@ function applyRouteTimes(legs) {
 }
 function collectLegs(filtered) {
   var legs = [];
+  var exOk = !state.events.some(function (x) { return x && !x.example; });
   state.events.forEach(function (e) {
-    if (!e || e.example) return;
+    if (!e || (e.example && !exOk)) return;
     var n = Math.min(daysBetween(e.date, endOf(e)), MAX_SPAN - 1);
     for (var i = 0; i <= n; i++) {
       var d = i === 0 ? e.date : addDays(e.date, i);
@@ -6661,7 +6774,7 @@ async function init() {
     state.fresh = true;
     state.events = loadLocal();
     render();
-    try { firstRun(); checkRemind(); } catch (e) { reportError(e); }
+    try { firstRun(); checkInstall(); checkRemind(); } catch (e) { reportError(e); }
     return;
   }
   col = db.collection('events');
