@@ -5398,11 +5398,9 @@ function gDraw() {
   G.th = Math.asin(Math.min(1, W * 0.72 / G.Rz));
   var ca = $('trCompassA'); if (ca) ca.style.transform = 'rotate(' + (-G.rot).toFixed(3) + 'rad)';
   var P = tr.play, Rz = G.Rz;
-  /* 操作中は粗い地図で描いて軽くし、手を止めたら詳細な地図に戻す */
-  var busy = Date.now() - G.act < 220;
-  var t = (G.z >= 4 && world.hi && !(busy && world.lo)) ? world.hi : world.lo;
+  /* 操作中も、拡大しているときは詳細な地図のまま描く(粗い地図には切り替えない) */
+  var t = (G.z >= 4 && world.hi) ? world.hi : world.lo;
   if (G.z >= 4 && !world.hi) loadHiWorld();
-  if (busy && world.hi && G.z >= 4) { clearTimeout(G.tm); G.tm = setTimeout(gKick, 260); }
   var setV = visitedNums();
   var key = [G.lon.toFixed(3), G.lat.toFixed(3), G.z.toFixed(3), W, dpr, t === world.hi ? 'h' : 'l', t ? 1 : 0, Object.keys(setV).join(',')].join('|');
   if (!G.bg || G.bgKey !== key) {
@@ -5855,7 +5853,7 @@ function openTr() {
   memChips($('trMemRow'), refreshMemUi);
   $('trScrim').hidden = false;
   setTab(tr.tab);
-  loadWorld(function (ok) { if (ok && !$('trScrim').hidden) { drawLand(); if (tr.tab === 'map') renderMap(false); } else if (!ok && !$('trScrim').hidden) { renderMap(false); } });
+  loadWorld(function (ok) { if (ok) setTimeout(loadHiWorld, 300); if (ok && !$('trScrim').hidden) { drawLand(); if (tr.tab === 'map') renderMap(false); } else if (!ok && !$('trScrim').hidden) { renderMap(false); } });
   setTimeout(function () { $('trClose').focus({ preventScroll: true }); }, 0);
 }
 function closeTr() {
